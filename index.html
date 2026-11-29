@@ -1463,7 +1463,7 @@
       if(!tb)return; populateHistoryYearFilter();
       const filtered=journeys
         .filter(j=>{const d=String(j.date||'');return(fv==='all'||j.vehicle===fv)&&(fy==='all'||d.slice(0,4)===fy)&&(fm==='all'||d.slice(5,7)===fm)&&(!fd||d===fd);})
-        .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || Number(b.id||0)-Number(a.id||0));
+        .sort(compareJourneysNewestFirst);
       if(!filtered.length){tb.innerHTML='<tr><td colspan="7" class="py-8 px-4 text-center text-slate-500">No journeys match the selected filters.</td></tr>';return;}
       tb.innerHTML=filtered.map(j=>{const s=Array.isArray(j.stops)?j.stops:(Array.isArray(j.via)?j.via:[]);const routeHtml=isLocalTripJourney(j)?'KADAMBATHUR':`${j.startPlace||''}${s.length?' → <span class=\"text-cyan-300\">VIA '+s.join(' → ')+'</span> → ':' → '}${j.destination||''}`;return `<tr class="border-b border-[#132840]/50 hover:bg-[#06101c]/50">
         <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${formatJourneyDateDisplay(j.date)}</td><td class="py-3 px-4 text-amber-400 font-bold">${j.vehicle}</td><td class="py-3 px-4">${j.tripName||'-'}</td>
@@ -1503,6 +1503,31 @@
       return String(value === null || value === undefined || value === '' ? 'N/A' : value)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // Convert supported journey date formats into a sortable UTC day value.
+    // Handles ISO (YYYY-MM-DD), display format (DD-MM-YYYY), and date/time strings.
+    function getJourneySortValue(value) {
+      if (value === null || value === undefined || value === '') return 0;
+      if (value instanceof Date) return Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
+      const raw = String(value).trim();
+      let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      m = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+      if (m) return Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+      const parsed = Date.parse(raw);
+      return Number.isFinite(parsed) ? parsed : 0;
+    }
+
+    function compareJourneysNewestFirst(a, b) {
+      const dateDifference = getJourneySortValue(b.date) - getJourneySortValue(a.date);
+      if (dateDifference) return dateDifference;
+      const aLogged = Date.parse(a.loggedAt || a.timestamp || '') || 0;
+      const bLogged = Date.parse(b.loggedAt || b.timestamp || '') || 0;
+      if (aLogged !== bLogged) return bLogged - aLogged;
+      const aId = Number(a.id) || 0;
+      const bId = Number(b.id) || 0;
+      return bId - aId;
     }
 
     // Display dates as DD-MM-YYYY while keeping stored/filter/edit dates as YYYY-MM-DD.
@@ -1639,10 +1664,7 @@
         .then(data => {
           if(data.status === 'success') {
             if(Array.isArray(data.journeys)) {
-              journeys = data.journeys.slice().sort((a,b)=>
-                String(b.date||'').localeCompare(String(a.date||'')) ||
-                Number(b.id||0)-Number(a.id||0)
-              );
+              journeys = data.journeys.slice().sort(compareJourneysNewestFirst);
               localStorage.setItem('akash_journeys', JSON.stringify(journeys));
             }
             if(data.fuel && data.fuel.length > 0) {
