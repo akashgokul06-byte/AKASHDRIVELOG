@@ -567,7 +567,8 @@
     vaultDocs = vaultDocs.map((d, i) => ({ ...d, id: d.id || `doc_${i}_${Date.now()}` }));
     generalDocs = generalDocs.map((d, i) => ({ ...d, id: d.id || `gdoc_${i}_${Date.now()}` }));
     let reminderEmail = localStorage.getItem('akash_reminder_email') || 'akashgkbt@gmail.com';
-    let sheetsWebhookUrl = localStorage.getItem('akash_sheets_url') || '';
+    const DEFAULT_SHEETS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbwQhFEXwzlXHm1qegPtzKki1Emi4BI_Rp8BM38rsf5Ujyik9JK-IN6g5If5d3wJgt6O/exec';
+    let sheetsWebhookUrl = localStorage.getItem('akash_sheets_url') || DEFAULT_SHEETS_WEBHOOK_URL;
     let customWallpaper = localStorage.getItem('akash_wallpaper') || 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?q=80&w=1920&auto=format&fit=crop';
     
     let chartDistInstance = null;
@@ -578,6 +579,11 @@
 
     window.onload = function() {
       document.getElementById('hero-section').style.backgroundImage = `url('${customWallpaper}')`;
+      // Persist the confirmed FINAL Apps Script URL so setup is not requested on every visit.
+      if (!sheetsWebhookUrl) {
+        sheetsWebhookUrl = DEFAULT_SHEETS_WEBHOOK_URL;
+        localStorage.setItem('akash_sheets_url', sheetsWebhookUrl);
+      }
       document.getElementById('sheets-url-input').value = sheetsWebhookUrl;
       document.getElementById('custom-reminder-email').value = reminderEmail;
       document.getElementById('nav-email-display').innerText = `NOTIFICATION: ${reminderEmail}`;
@@ -1455,7 +1461,9 @@
     function renderHistory(){
       const fv=document.getElementById('filter-vehicle')?.value||'all', fy=document.getElementById('filter-year')?.value||'all', fm=document.getElementById('filter-month')?.value||'all', fd=document.getElementById('filter-date')?.value||'', tb=document.getElementById('history-table-body');
       if(!tb)return; populateHistoryYearFilter();
-      const filtered=journeys.filter(j=>{const d=String(j.date||'');return(fv==='all'||j.vehicle===fv)&&(fy==='all'||d.slice(0,4)===fy)&&(fm==='all'||d.slice(5,7)===fm)&&(!fd||d===fd);});
+      const filtered=journeys
+        .filter(j=>{const d=String(j.date||'');return(fv==='all'||j.vehicle===fv)&&(fy==='all'||d.slice(0,4)===fy)&&(fm==='all'||d.slice(5,7)===fm)&&(!fd||d===fd);})
+        .sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')) || Number(b.id||0)-Number(a.id||0));
       if(!filtered.length){tb.innerHTML='<tr><td colspan="7" class="py-8 px-4 text-center text-slate-500">No journeys match the selected filters.</td></tr>';return;}
       tb.innerHTML=filtered.map(j=>{const s=Array.isArray(j.stops)?j.stops:(Array.isArray(j.via)?j.via:[]);const routeHtml=isLocalTripJourney(j)?'KADAMBATHUR':`${j.startPlace||''}${s.length?' → <span class=\"text-cyan-300\">VIA '+s.join(' → ')+'</span> → ':' → '}${j.destination||''}`;return `<tr class="border-b border-[#132840]/50 hover:bg-[#06101c]/50">
         <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${formatJourneyDateDisplay(j.date)}</td><td class="py-3 px-4 text-amber-400 font-bold">${j.vehicle}</td><td class="py-3 px-4">${j.tripName||'-'}</td>
@@ -1630,8 +1638,11 @@
         .then(res => res.json())
         .then(data => {
           if(data.status === 'success') {
-            if(data.journeys && data.journeys.length > 0) {
-              journeys = data.journeys;
+            if(Array.isArray(data.journeys)) {
+              journeys = data.journeys.slice().sort((a,b)=>
+                String(b.date||'').localeCompare(String(a.date||'')) ||
+                Number(b.id||0)-Number(a.id||0)
+              );
               localStorage.setItem('akash_journeys', JSON.stringify(journeys));
             }
             if(data.fuel && data.fuel.length > 0) {
