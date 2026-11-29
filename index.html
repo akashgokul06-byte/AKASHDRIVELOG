@@ -561,6 +561,23 @@
       { id: 'unicorn', name: 'Unicorn', category: 'bike', sublabel: 'Honda CB Unicorn', icon: 'fa-motorcycle', interval: 3000 },
       { id: 'activa', name: 'Activa', category: 'scooter', sublabel: 'Honda Activa', icon: 'fa-bicycle', interval: 2500 }
     ];
+
+    // Ensure a separate fleet option exists for journeys made using someone else's bike.
+    function ensureOtherBikeVehicle(syncToCloud = false) {
+      const exists = vehicles.some(v => String(v.name || '').trim().toLowerCase() === 'other bike' || String(v.id || '').trim().toLowerCase() === 'other_bike');
+      if (exists) return false;
+      vehicles.push({
+        id: 'other_bike',
+        name: 'Other Bike',
+        category: 'bike',
+        sublabel: 'Borrowed / Other Bike',
+        icon: 'fa-motorcycle',
+        interval: 3000
+      });
+      localStorage.setItem('akash_vehicles', JSON.stringify(vehicles));
+      if (syncToCloud && sheetsWebhookUrl) syncToSheets('sync_fleet', vehicles);
+      return true;
+    }
     let tyreData = JSON.parse(localStorage.getItem('akash_tyre_data')) || {};
     let vaultDocs = JSON.parse(localStorage.getItem('akash_vault_docs')) || [];
     let generalDocs = JSON.parse(localStorage.getItem('akash_general_docs')) || [];
@@ -584,6 +601,7 @@
         sheetsWebhookUrl = DEFAULT_SHEETS_WEBHOOK_URL;
         localStorage.setItem('akash_sheets_url', sheetsWebhookUrl);
       }
+      ensureOtherBikeVehicle(false);
       document.getElementById('sheets-url-input').value = sheetsWebhookUrl;
       document.getElementById('custom-reminder-email').value = reminderEmail;
       document.getElementById('nav-email-display').innerText = `NOTIFICATION: ${reminderEmail}`;
@@ -1683,6 +1701,8 @@
               vehicles = data.vehicles;
               localStorage.setItem('akash_vehicles', JSON.stringify(vehicles));
             }
+            // Merge the borrowed-bike option into the cloud fleet without duplicating it.
+            ensureOtherBikeVehicle(true);
             if(data.tyreData) {
               tyreData = data.tyreData;
               localStorage.setItem('akash_tyre_data', JSON.stringify(tyreData));
