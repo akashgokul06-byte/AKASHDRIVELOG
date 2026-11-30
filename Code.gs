@@ -316,9 +316,17 @@ function doGet(e) {
       }
     }
 
+    var activeJourney = null;
+    var activeSheet = getOrCreateSheet(ss, "Active_Journey", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
+    if (activeSheet.getLastRow() > 1) {
+      var ar = activeSheet.getRange(2,1,1,9).getValues()[0];
+      if (ar[0]) activeJourney = {id:String(ar[0]),date:String(ar[1]||""),vehicle:String(ar[2]||"Car Mode"),startPlace:String(ar[3]||""),destination:String(ar[4]||""),tripName:String(ar[5]||""),startOdo:Number(ar[6])||0,stops:String(ar[7]||"").split("||").map(function(x){return x.trim();}).filter(Boolean),startedAt:String(ar[8]||"")};
+    }
+
     var output = ContentService.createTextOutput(JSON.stringify({
       status: "success",
       journeys: journeys,
+      activeJourney: activeJourney,
       fuel: fuel,
       maint: maint,
       mileageCalculations: mileageCalculations,
@@ -423,7 +431,24 @@ function doPost(e) {
     var p = data.payload;
     var time = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
 
-    if (type === "odometer_photos") {
+    if (type === "active_journey_start") {
+      var active = getOrCreateSheet(ss, "Active_Journey", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
+      if (active.getLastRow() > 1 && active.getRange(2,1).getValue()) throw new Error("An active trip already exists. Continue it or explicitly replace it first.");
+      active.getRange(2,1,1,9).setValues([[String(p.id||new Date().getTime()),p.date||"",p.vehicle||"Car Mode",p.startPlace||"",p.destination||"",p.tripName||"",Number(p.startOdo)||0,(Array.isArray(p.stops)?p.stops:[]).join(" || "),p.startedAt||time]]);
+    }
+    else if (type === "active_journey_clear") {
+      var active = getOrCreateSheet(ss, "Active_Journey", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
+      if (active.getLastRow() > 1) active.getRange(2,1,Math.max(1,active.getLastRow()-1),9).clearContent();
+    }
+    else if (type === "journey_complete") {
+      var active = getOrCreateSheet(ss, "Active_Journey", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
+      var stored = active.getLastRow() > 1 ? active.getRange(2,1,1,9).getValues()[0] : null;
+      if (!stored || !stored[0] || String(stored[0]) !== String(p.activeJourneyId||"")) throw new Error("The active trip could not be matched. Please sync and try again.");
+      var j = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
+      j.appendRow([p.date||stored[1],p.vehicle||stored[2],p.startPlace||stored[3],p.destination||stored[4],p.tripName||stored[5],Number(p.startOdo)||Number(stored[6]),Number(p.endOdo)||0,Number(p.distance)||0,p.notes||"",time,"FALSE",(Array.isArray(p.stops)?p.stops:[]).join(" || ")]);
+      active.getRange(2,1,1,9).clearContent();
+    }
+    else if (type === "odometer_photos") {
       saveOdometerPhotos_(p);
     }
     else if (type === "journey") {
