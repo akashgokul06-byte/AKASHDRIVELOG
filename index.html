@@ -672,7 +672,7 @@
       renderMileageCalculator();
     }
 
-    function goToDashboard() {
+    window.goToDashboard = function goToDashboard() {
       const hero = document.getElementById('hero-section');
       const dashboard = document.getElementById('dashboard-section');
       if (!hero || !dashboard) {
@@ -700,7 +700,7 @@
       } catch (error) {
         console.warn('DriveLog optional map initialization skipped:', error);
       }
-    }
+    };
 
     function goToHero() {
       document.getElementById('dashboard-section').classList.add('hidden');
