@@ -71,11 +71,21 @@
     @media (max-width: 640px) {
       #hero-section {
         min-height: 100svh;
-        background-position: 56% center;
-        background-size: cover;
+        background-position: center center;
+        background-size: contain;
+        background-repeat: no-repeat;
+        background-color: #030712;
         background-attachment: scroll;
       }
     }
+    #voice-journey-status.is-listening {
+      border: 1px solid rgba(34,211,238,.75);
+      background: rgba(8,47,73,.8);
+      color: #a5f3fc;
+      box-shadow: 0 0 18px rgba(34,211,238,.18);
+      animation: voicePulse 1.3s ease-in-out infinite;
+    }
+    @keyframes voicePulse { 50% { box-shadow: 0 0 28px rgba(34,211,238,.45); } }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #06101d; }
     ::-webkit-scrollbar-thumb { background: #1a3250; border-radius: 3px; }
@@ -246,7 +256,11 @@
                 <button type="button" id="voice-update-route" onclick="updateActiveRouteByVoice()" class="rounded-xl border border-violet-300/40 bg-violet-300/10 px-4 py-4 text-left text-violet-200 hover:bg-violet-300/20"><span class="block text-xs font-orbitron font-bold">02 · UPDATE ROUTE</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Dictate From, To and Via anytime</span></button>
                 <button type="button" id="voice-end-trip" onclick="endJourneyByVoice()" class="rounded-xl border border-cyan-300/40 bg-cyan-300/10 px-4 py-4 text-left text-cyan-200 hover:bg-cyan-300/20"><span class="block text-xs font-orbitron font-bold">03 · END JOURNEY</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Closing KM + route updates</span></button>
               </div>
-              <div id="voice-journey-status" class="rounded-xl bg-black/20 p-3 text-xs text-slate-300">No active voice journey. Start by dictating your route and starting odometer.</div>
+              <div id="voice-journey-status" aria-live="polite" class="rounded-xl bg-black/20 p-3 text-xs text-slate-300">Ready. Tap a voice action and speak after the Listening indicator appears.</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="voice-listening-indicator" class="hidden items-center gap-2 rounded-full border border-cyan-300/40 bg-cyan-300/10 px-3 py-1.5 text-xs font-bold text-cyan-200"><span class="h-2 w-2 rounded-full bg-cyan-300 animate-pulse"></span> LISTENING NOW</span>
+                <button type="button" id="voice-stop-button" onclick="stopJourneySpeech()" class="hidden rounded-full border border-rose-300/40 bg-rose-300/10 px-3 py-1.5 text-xs font-bold text-rose-200">STOP LISTENING</button>
+              </div>
               <p class="text-[11px] text-slate-500">Start example: “Activa.” Then “Chennai visit.” Then “99,980 kilometers.” Route example: “From KBT to Chennai via Kuthambakkam and Egattur.”</p>
             </section>
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Start Odometer (Optional)</label><input type="number" step="0.1" id="j-start-odo" placeholder="e.g. 12450" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" oninput="updateJourneyDistancePreview()" /></div>
@@ -1254,18 +1268,40 @@
     }
 
 
-    // Voice-first journey workflow. Start recognition directly from the user's button tap.
+    // Voice input ends automatically after a short pause, then fills the form for review.
     let activeJourneyRecognition = null;
-    async function listenForJourneySpeech(onText) {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let journeySpeechSilenceTimer = null;
+    let journeySpeechHardTimer = null;
+    let journeySpeechFinalText = '';
+    let journeySpeechLastText = '';
+    function setJourneyListeningUI(isListening, message) {
       const status = document.getElementById('voice-journey-status');
-      const say = message => { if (status) status.textContent = message; };
+      const indicator = document.getElementById('voice-listening-indicator');
+      const stop = document.getElementById('voice-stop-button');
+      if (status) {
+        status.textContent = message || (isListening ? 'Listening now… speak clearly.' : 'Ready for voice input.');
+        status.classList.toggle('is-listening', !!isListening);
+      }
+      if (indicator) indicator.classList.toggle('hidden', !isListening);
+      if (indicator) indicator.classList.toggle('inline-flex', !!isListening);
+      if (stop) stop.classList.toggle('hidden', !isListening);
+    }
+    function stopJourneySpeech() {
+      if (journeySpeechSilenceTimer) clearTimeout(journeySpeechSilenceTimer);
+      if (journeySpeechHardTimer) clearTimeout(journeySpeechHardTimer);
+      journeySpeechSilenceTimer = journeySpeechHardTimer = null;
+      if (activeJourneyRecognition) {
+        try { activeJourneyRecognition.stop(); } catch (e) {}
+      }
+    }
+    function listenForJourneySpeech(onText) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!window.isSecureContext) {
-        say('Microphone requires a secure HTTPS connection. Open the DriveLog HTTPS website.');
+        setJourneyListeningUI(false, 'Microphone requires the HTTPS DriveLog website.');
         return;
       }
       if (!SR) {
-        say('This browser does not support speech recognition. Try the latest Google Chrome on Android, or enter the details manually.');
+        setJourneyListeningUI(false, 'Speech recognition is not supported in this browser. Try current Google Chrome, or enter details manually.');
         return;
       }
       if (activeJourneyRecognition) {
@@ -1274,51 +1310,64 @@
       }
       const rec = new SR();
       activeJourneyRecognition = rec;
+      journeySpeechFinalText = '';
+      journeySpeechLastText = '';
       rec.lang = 'en-IN';
-      rec.interimResults = false;
+      rec.interimResults = true;
       rec.maxAlternatives = 1;
-      rec.continuous = false;
-      say('Requesting microphone access… allow Microphone when your browser asks.');
-      rec.onstart = () => say('🎙️ Listening… speak now.');
+      rec.continuous = true;
+      setJourneyListeningUI(true, '🎙️ LISTENING NOW — speak. I will stop after you pause and fill the details for confirmation.');
+      rec.onstart = () => {
+        setJourneyListeningUI(true, '🎙️ LISTENING NOW — speak clearly. Pause when you have finished.');
+        journeySpeechHardTimer = setTimeout(() => stopJourneySpeech(), 20000);
+      };
       rec.onresult = event => {
-        const spoken = event.results && event.results[0] && event.results[0][0]
-          ? event.results[0][0].transcript : '';
-        say(spoken ? 'Heard: ' + spoken : 'No speech was detected. Tap the voice button and try again.');
-        if (activeJourneyRecognition === rec) activeJourneyRecognition = null;
-        if (spoken) onText(spoken);
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const result = event.results[i];
+          const phrase = result[0] && result[0].transcript ? result[0].transcript.trim() : '';
+          if (!phrase) continue;
+          if (result.isFinal) journeySpeechFinalText = (journeySpeechFinalText + ' ' + phrase).trim();
+          else interim += phrase + ' ';
+        }
+        journeySpeechLastText = (journeySpeechFinalText + ' ' + interim).trim();
+        setJourneyListeningUI(true, journeySpeechLastText
+          ? '🎙️ LISTENING — ' + journeySpeechLastText + ' (pause to finish)'
+          : '🎙️ LISTENING NOW — speak clearly.');
+        if (journeySpeechSilenceTimer) clearTimeout(journeySpeechSilenceTimer);
+        if (journeySpeechLastText) journeySpeechSilenceTimer = setTimeout(() => stopJourneySpeech(), 2200);
       };
       rec.onerror = event => {
         console.error('DriveLog speech recognition error:', event.error);
         const messages = {
-          'not-allowed': 'Microphone permission is blocked. In Chrome, tap the site icon beside the address → Site settings → Microphone → Allow, then reload.',
-          'service-not-allowed': 'Speech recognition is blocked by the browser. Allow microphone and speech services for this site.',
-          'audio-capture': 'No microphone was detected. Check that your phone microphone is enabled and not being used by another app.',
-          'network': 'Speech recognition network service failed. Check your internet connection and try again.',
-          'no-speech': 'No speech was heard. Tap the voice button and speak immediately after Listening appears.',
-          'aborted': 'Voice input was cancelled. Tap the voice button to try again.'
+          'not-allowed': 'Microphone permission is blocked. Allow it in Chrome Site Settings → Microphone.',
+          'service-not-allowed': 'Speech recognition service is blocked by this browser.',
+          'audio-capture': 'No microphone was detected. Check your phone microphone.',
+          'network': 'Speech recognition network error. Check your internet connection.',
+          'no-speech': 'No speech was detected. Tap the voice button and speak immediately.',
+          'aborted': 'Voice input was cancelled.'
         };
-        say(messages[event.error] || ('Microphone error: ' + event.error + '. Check browser microphone permission.'));
-        if (activeJourneyRecognition === rec) activeJourneyRecognition = null;
+        setJourneyListeningUI(false, messages[event.error] || ('Microphone error: ' + event.error));
       };
       rec.onend = () => {
+        if (journeySpeechSilenceTimer) clearTimeout(journeySpeechSilenceTimer);
+        if (journeySpeechHardTimer) clearTimeout(journeySpeechHardTimer);
+        journeySpeechSilenceTimer = journeySpeechHardTimer = null;
         if (activeJourneyRecognition === rec) activeJourneyRecognition = null;
-      };
-      try {
-        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          stream.getTracks().forEach(track => track.stop());
+        const spoken = (journeySpeechFinalText || journeySpeechLastText).trim();
+        if (spoken) {
+          setJourneyListeningUI(false, '✓ Voice captured: ' + spoken + ' — filling details. Please review before saving.');
+          onText(spoken);
+        } else {
+          setJourneyListeningUI(false, 'No speech was captured. Tap the voice button and try again.');
         }
-        rec.start();
-      } catch (error) {
+      };
+      // Start directly in the tap handler; awaiting getUserMedia can lose mobile tap activation.
+      try { rec.start(); }
+      catch (error) {
         console.error('DriveLog microphone start failed:', error);
         if (activeJourneyRecognition === rec) activeJourneyRecognition = null;
-        if (error && (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError')) {
-          say('Microphone permission was denied. Open your phone Settings → Apps → Chrome → Permissions → Microphone → Allow, then reload DriveLog.');
-        } else if (error && error.name === 'NotFoundError') {
-          say('No microphone was found on this device.');
-        } else {
-          say('Could not start the microphone. Allow microphone access for this website and try again.');
-        }
+        setJourneyListeningUI(false, 'Could not start microphone (' + (error.name || 'error') + '). Allow microphone access for this website and try again.');
       }
     }
     function extractOdometerReading(text) {
