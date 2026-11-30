@@ -65,7 +65,16 @@
       background-position: center center;
       background-size: cover;
       background-repeat: no-repeat;
+      background-color: #030712;
       transition: background-image 0.5s ease-in-out;
+    }
+    @media (max-width: 640px) {
+      #hero-section {
+        min-height: 100svh;
+        background-position: 56% center;
+        background-size: cover;
+        background-attachment: scroll;
+      }
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #06101d; }
@@ -1245,17 +1254,72 @@
     }
 
 
-    // Voice-first journey workflow. Speech is always reviewed before it is saved.
-    function listenForJourneySpeech(onText) {
-      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-      if(!SR){alertCustom('Voice dictation is not supported in this browser. Please use manual entry.');return;}
-      const rec=new SR();rec.lang='en-IN';rec.interimResults=false;rec.maxAlternatives=1;
-      const status=document.getElementById('voice-journey-status');
-      if(status)status.textContent='Listening… speak clearly after the microphone opens.';
-      rec.onresult=e=>{const spoken=e.results[0][0].transcript||'';if(status)status.textContent='Heard: '+spoken;onText(spoken);};
-      rec.onerror=e=>{console.error('Voice recognition:',e.error);if(status)status.textContent='Microphone could not recognize speech. You can enter the values manually.';};
-      rec.onend=()=>{};
-      try{rec.start();}catch(err){console.error(err);if(status)status.textContent='Could not start microphone. Check browser microphone permission.';}
+    // Voice-first journey workflow. Start recognition directly from the user's button tap.
+    let activeJourneyRecognition = null;
+    async function listenForJourneySpeech(onText) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const status = document.getElementById('voice-journey-status');
+      const say = message => { if (status) status.textContent = message; };
+      if (!window.isSecureContext) {
+        say('Microphone requires a secure HTTPS connection. Open the DriveLog HTTPS website.');
+        return;
+      }
+      if (!SR) {
+        say('This browser does not support speech recognition. Try the latest Google Chrome on Android, or enter the details manually.');
+        return;
+      }
+      if (activeJourneyRecognition) {
+        try { activeJourneyRecognition.abort(); } catch (e) {}
+        activeJourneyRecognition = null;
+      }
+      const rec = new SR();
+      activeJourneyRecognition = rec;
+      rec.lang = 'en-IN';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.continuous = false;
+      say('Requesting microphone access… allow Microphone when your browser asks.');
+      rec.onstart = () => say('🎙️ Listening… speak now.');
+      rec.onresult = event => {
+        const spoken = event.results && event.results[0] && event.results[0][0]
+          ? event.results[0][0].transcript : '';
+        say(spoken ? 'Heard: ' + spoken : 'No speech was detected. Tap the voice button and try again.');
+        if (activeJourneyRecognition === rec) activeJourneyRecognition = null;
+        if (spoken) onText(spoken);
+      };
+      rec.onerror = event => {
+        console.error('DriveLog speech recognition error:', event.error);
+        const messages = {
+          'not-allowed': 'Microphone permission is blocked. In Chrome, tap the site icon beside the address → Site settings → Microphone → Allow, then reload.',
+          'service-not-allowed': 'Speech recognition is blocked by the browser. Allow microphone and speech services for this site.',
+          'audio-capture': 'No microphone was detected. Check that your phone microphone is enabled and not being used by another app.',
+          'network': 'Speech recognition network service failed. Check your internet connection and try again.',
+          'no-speech': 'No speech was heard. Tap the voice button and speak immediately after Listening appears.',
+          'aborted': 'Voice input was cancelled. Tap the voice button to try again.'
+        };
+        say(messages[event.error] || ('Microphone error: ' + event.error + '. Check browser microphone permission.'));
+        if (activeJourneyRecognition === rec) activeJourneyRecognition = null;
+      };
+      rec.onend = () => {
+        if (activeJourneyRecognition === rec) activeJourneyRecognition = null;
+      };
+      try {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          stream.getTracks().forEach(track => track.stop());
+        }
+        rec.start();
+      } catch (error) {
+        console.error('DriveLog microphone start failed:', error);
+        if (activeJourneyRecognition === rec) activeJourneyRecognition = null;
+        if (error && (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError')) {
+          say('Microphone permission was denied. Open your phone Settings → Apps → Chrome → Permissions → Microphone → Allow, then reload DriveLog.');
+        } else if (error && error.name === 'NotFoundError') {
+          say('No microphone was found on this device.');
+        } else {
+          say('Could not start the microphone. Allow microphone access for this website and try again.');
+        }
+      }
     }
     function extractOdometerReading(text) {
       const m=String(text).replace(/,/g,'').match(/(\\d{4,7})(?:\\s*(?:km|kilomet(?:er|re)s?))?/i);
