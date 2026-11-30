@@ -436,6 +436,11 @@ function doPost(e) {
       if (active.getLastRow() > 1 && active.getRange(2,1).getValue()) throw new Error("An active trip already exists. Continue it or explicitly replace it first.");
       active.getRange(2,1,1,9).setValues([[String(p.id||new Date().getTime()),p.date||"",p.vehicle||"Car Mode",p.startPlace||"",p.destination||"",p.tripName||"",Number(p.startOdo)||0,(Array.isArray(p.stops)?p.stops:[]).join(" || "),p.startedAt||time]]);
     }
+    else if (type === "active_journey_update") {
+      var active = getOrCreateSheet(ss, "Active_Journey", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
+      if (active.getLastRow() <= 1 || !active.getRange(2,1).getValue() || String(active.getRange(2,1).getValue()) !== String(p.id||"")) throw new Error("Active trip not found for route update.");
+      active.getRange(2,1,1,9).setValues([[String(p.id),p.date||"",p.vehicle||"Car Mode",p.startPlace||"",p.destination||"",p.tripName||"",Number(p.startOdo)||0,(Array.isArray(p.stops)?p.stops:[]).join(" || "),p.startedAt||time]]);
+    }
     else if (type === "active_journey_clear") {
       var active = getOrCreateSheet(ss, "Active_Journey", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
       if (active.getLastRow() > 1) active.getRange(2,1,Math.max(1,active.getLastRow()-1),9).clearContent();
