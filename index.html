@@ -1259,7 +1259,7 @@
             if(!sheetsWebhookUrl){alertCustom('Connect Google Sheets before starting a trip.');return;}
             fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_start',payload:draft})})
               .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
-              .then(data=>{if(data.status!=='success'||!data.activeJourney)throw new Error('Cloud did not confirm active trip.');localStorage.setItem('akash_active_voice_journey',JSON.stringify(data.activeJourney));restoreActiveJourney(data.activeJourney);alertCustom('Trip started and saved to Google Sheets.');})
+              .then(data=>{const saved=Array.isArray(data.activeJourneys)?data.activeJourneys.find(t=>String(t.id)===String(draft.id)):data.activeJourney;if(data.status!=='success'||!saved)throw new Error('Cloud did not confirm this new trip.');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys: [saved];cloudActiveJourney=saved;localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));restoreActiveJourney(saved);alertCustom('New trip started and saved. Earlier unclosed trips are preserved.');})
               .catch(err=>{console.error(err);alertCustom('Cloud save was not confirmed. Trip was not started.');});
           });
         });
@@ -1280,7 +1280,7 @@
         if(!confirm('Review the recognized route and confirm to save it?\\n\\n'+summary))return;
         fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_update',payload:updated})})
           .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
-          .then(data=>{if(data.status!=='success'||!data.activeJourney)throw new Error('Cloud update not confirmed');localStorage.setItem('akash_active_voice_journey',JSON.stringify(data.activeJourney));restoreActiveJourney(data.activeJourney);alertCustom('Active trip route updated.');})
+          .then(data=>{const saved=Array.isArray(data.activeJourneys)?data.activeJourneys.find(t=>String(t.id)===String(updated.id)):data.activeJourney;if(data.status!=='success'||!saved)throw new Error('Cloud update not confirmed');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[saved];localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));restoreActiveJourney(saved);alertCustom('Selected unclosed trip route updated.');})
           .catch(err=>{console.error(err);alertCustom('Could not confirm route update in Google Sheets.');});
       });
     }
