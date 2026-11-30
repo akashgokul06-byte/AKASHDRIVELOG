@@ -598,14 +598,15 @@
     let reminderEmail = localStorage.getItem('akash_reminder_email') || 'akashgkbt@gmail.com';
     const DEFAULT_SHEETS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbwQhFEXwzlXHm1qegPtzKki1Emi4BI_Rp8BM38rsf5Ujyik9JK-IN6g5If5d3wJgt6O/exec';
     let sheetsWebhookUrl = localStorage.getItem('akash_sheets_url') || DEFAULT_SHEETS_WEBHOOK_URL;
-    let customWallpaper = localStorage.getItem('akash_wallpaper') || 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?q=80&w=1920&auto=format&fit=crop';
+    const DEFAULT_HERO_WALLPAPER = 'https://images.unsplash.com/photo-1722385640799-4ee84eb90038?auto=format&fit=crop&fm=jpg&q=85&w=2400';
+    let customWallpaper = (localStorage.getItem('akash_wallpaper') || '').trim() || DEFAULT_HERO_WALLPAPER;
     // Apply the wallpaper without waiting for the image or window load event.
     // A missing wallpaper must never prevent the dashboard from opening.
     (function applyHeroWallpaper() {
       const hero = document.getElementById('hero-section');
       if (!hero) return;
 
-      const defaultWallpaper = 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?q=80&w=1920&auto=format&fit=crop';
+      const defaultWallpaper = DEFAULT_HERO_WALLPAPER;
       const fallbackWallpaper = 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=1920&auto=format&fit=crop';
       hero.style.backgroundColor = '#030712';
 
@@ -2002,11 +2003,19 @@
     function openWallpaperModal() { document.getElementById('modal-wallpaper').classList.remove('hidden'); }
     function closeWallpaperModal() { document.getElementById('modal-wallpaper').classList.add('hidden'); }
     function saveWallpaperUrl() {
-      customWallpaper = document.getElementById('wallpaper-url-input').value.trim();
-      localStorage.setItem('akash_wallpaper', customWallpaper);
-      document.getElementById('hero-section').style.backgroundImage = `url('${customWallpaper}')`;
+      const enteredUrl = document.getElementById('wallpaper-url-input').value.trim();
+      // An empty field means restore the original black-car hero wallpaper.
+      if (enteredUrl) {
+        customWallpaper = enteredUrl;
+        localStorage.setItem('akash_wallpaper', enteredUrl);
+      } else {
+        customWallpaper = DEFAULT_HERO_WALLPAPER;
+        localStorage.removeItem('akash_wallpaper');
+      }
+      const hero = document.getElementById('hero-section');
+      if (hero) hero.style.backgroundImage = `url('${customWallpaper}')`;
       closeWallpaperModal();
-      alertCustom('Custom wallpaper applied!');
+      alertCustom(enteredUrl ? 'Custom wallpaper applied!' : 'Default black-car wallpaper restored!');
     }
 
     let deleteConfirmResolver = null;
