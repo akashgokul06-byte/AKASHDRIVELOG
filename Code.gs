@@ -316,17 +316,30 @@ function doGet(e) {
       }
     }
 
-    var activeJourney = null;
-    var activeSheet = getOrCreateSheet(ss, "Active_Journey", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
-    if (activeSheet.getLastRow() > 1) {
-      var ar = activeSheet.getRange(2,1,1,9).getValues()[0];
-      if (ar[0]) activeJourney = {id:String(ar[0]),date:String(ar[1]||""),vehicle:String(ar[2]||"Car Mode"),startPlace:String(ar[3]||""),destination:String(ar[4]||""),tripName:String(ar[5]||""),startOdo:Number(ar[6])||0,stops:String(ar[7]||"").split("||").map(function(x){return x.trim();}).filter(Boolean),startedAt:String(ar[8]||"")};
+    var activeJourneys = [];
+    var activeSheet = getOrCreateSheet(ss, "Active_Journeys", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
+    // One-time migration: preserve the previous single-trip sheet as the first row
+    // in the new multi-trip sheet. Never discard an unclosed trip during migration.
+    var legacyActive = ss.getSheetByName("Active_Journey");
+    if (legacyActive && legacyActive.getLastRow() > 1 && legacyActive.getRange(2,1).getValue()) {
+      var legacyRow = legacyActive.getRange(2,1,1,9).getValues()[0];
+      var existsLegacy = activeSheet.getLastRow() > 1 && activeSheet.getRange(2,1,activeSheet.getLastRow()-1,1).getValues().some(function(r){return String(r[0])===String(legacyRow[0]);});
+      if (!existsLegacy) activeSheet.appendRow(legacyRow);
+      legacyActive.getRange(2,1,Math.max(1,legacyActive.getLastRow()-1),9).clearContent();
     }
+    if (activeSheet.getLastRow() > 1) {
+      var activeRows = activeSheet.getRange(2,1,activeSheet.getLastRow()-1,9).getValues();
+      activeRows.forEach(function(ar, idx) {
+        if (!ar[0]) return;
+        activeJourneys.push({id:String(ar[0]),date:ar[1] instanceof Date ? Utilities.formatDate(ar[1],Session.getScriptTimeZone(),"yyyy-MM-dd") : String(ar[1]||""),vehicle:String(ar[2]||"Car Mode"),startPlace:String(ar[3]||""),destination:String(ar[4]||""),tripName:String(ar[5]||""),startOdo:Number(ar[6])||0,stops:String(ar[7]||"").split("||").map(function(x){return x.trim();}).filter(Boolean),startedAt:String(ar[8]||"")});
+      });
+    }
+    var activeJourney = activeJourneys.length ? activeJourneys[0] : null;
 
     var output = ContentService.createTextOutput(JSON.stringify({
       status: "success",
       journeys: journeys,
-      activeJourney: activeJourney,
+      activeJourney: activeJourney,\n      activeJourneys: activeJourneys,
       fuel: fuel,
       maint: maint,
       mileageCalculations: mileageCalculations,
@@ -432,26 +445,32 @@ function doPost(e) {
     var time = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
 
     if (type === "active_journey_start") {
-      var active = getOrCreateSheet(ss, "Active_Journey", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
-      if (active.getLastRow() > 1 && active.getRange(2,1).getValue()) throw new Error("An active trip already exists. Continue it or explicitly replace it first.");
-      active.getRange(2,1,1,9).setValues([[String(p.id||new Date().getTime()),p.date||"",p.vehicle||"Car Mode",p.startPlace||"",p.destination||"",p.tripName||"",Number(p.startOdo)||0,(Array.isArray(p.stops)?p.stops:[]).join(" || "),p.startedAt||time]]);
+      var active = getOrCreateSheet(ss, "Active_Journeys", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
+      var newId = String(p.id || new Date().getTime());
+      var existingIds = active.getLastRow() > 1 ? active.getRange(2,1,active.getLastRow()-1,1).getValues().map(function(r){return String(r[0]);}) : [];
+      if (existingIds.indexOf(newId) !== -1) throw new Error("This trip ID already exists.");
+      active.appendRow([newId,p.date||"",p.vehicle||"Car Mode",p.startPlace||"",p.destination||"",p.tripName||"",Number(p.startOdo)||0,(Array.isArray(p.stops)?p.stops:[]).join(" || "),p.startedAt||time]);
     }
     else if (type === "active_journey_update") {
-      var active = getOrCreateSheet(ss, "Active_Journey", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
-      if (active.getLastRow() <= 1 || !active.getRange(2,1).getValue() || String(active.getRange(2,1).getValue()) !== String(p.id||"")) throw new Error("Active trip not found for route update.");
-      active.getRange(2,1,1,9).setValues([[String(p.id),p.date||"",p.vehicle||"Car Mode",p.startPlace||"",p.destination||"",p.tripName||"",Number(p.startOdo)||0,(Array.isArray(p.stops)?p.stops:[]).join(" || "),p.startedAt||time]]);
+      var active = getOrCreateSheet(ss, "Active_Journeys", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
+      var rows = active.getLastRow() > 1 ? active.getRange(2,1,active.getLastRow()-1,9).getValues() : [];
+      var rowOffset = rows.findIndex(function(r){return String(r[0]) === String(p.id||"");});
+      if (rowOffset < 0) throw new Error("Unclosed trip not found for update.");
+      active.getRange(rowOffset+2,1,1,9).setValues([[String(p.id),p.date||"",p.vehicle||"Car Mode",p.startPlace||"",p.destination||"",p.tripName||"",Number(p.startOdo)||0,(Array.isArray(p.stops)?p.stops:[]).join(" || "),p.startedAt||time]]);
     }
     else if (type === "active_journey_clear") {
-      var active = getOrCreateSheet(ss, "Active_Journey", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
-      if (active.getLastRow() > 1) active.getRange(2,1,Math.max(1,active.getLastRow()-1),9).clearContent();
+      // Legacy action is intentionally disabled: starting another trip must never erase an unclosed trip.
+      throw new Error("Unclosed trips cannot be deleted when starting a new trip.");
     }
     else if (type === "journey_complete") {
-      var active = getOrCreateSheet(ss, "Active_Journey", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
-      var stored = active.getLastRow() > 1 ? active.getRange(2,1,1,9).getValues()[0] : null;
-      if (!stored || !stored[0] || String(stored[0]) !== String(p.activeJourneyId||"")) throw new Error("The active trip could not be matched. Please sync and try again.");
+      var active = getOrCreateSheet(ss, "Active_Journeys", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
+      var rows = active.getLastRow() > 1 ? active.getRange(2,1,active.getLastRow()-1,9).getValues() : [];
+      var rowOffset = rows.findIndex(function(r){return String(r[0]) === String(p.activeJourneyId||"");});
+      if (rowOffset < 0) throw new Error("The selected unclosed trip could not be matched. Please sync and try again.");
+      var stored = rows[rowOffset];
       var j = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
       j.appendRow([p.date||stored[1],p.vehicle||stored[2],p.startPlace||stored[3],p.destination||stored[4],p.tripName||stored[5],Number(p.startOdo)||Number(stored[6]),Number(p.endOdo)||0,Number(p.distance)||0,p.notes||"",time,"FALSE",(Array.isArray(p.stops)?p.stops:[]).join(" || ")]);
-      active.getRange(2,1,1,9).clearContent();
+      active.deleteRow(rowOffset+2);
     }
     else if (type === "odometer_photos") {
       saveOdometerPhotos_(p);
