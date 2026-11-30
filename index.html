@@ -18,7 +18,6 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- Chart.js for Analytics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -202,7 +201,7 @@
         <!-- LOG JOURNEY FORM -->
         <div class="bg-[#091524] border border-[#132840] p-5 sm:p-6 rounded-2xl shadow-xl">
           <h3 class="font-orbitron text-base font-bold text-amber-400 mb-2 flex items-center gap-2"><i class="fa-solid fa-gauge-high"></i><span>LOG NEW JOURNEY</span></h3>
-          <p class="text-xs font-rajdhani text-slate-400 mb-4">Enter Total Distance directly, or leave it blank and provide both Start and End Odometer readings. No map is required.</p>
+          <p class="text-xs font-rajdhani text-slate-400 mb-4">Start and end your journey with voice dictation, or enter the route and odometer readings manually.</p>
           <form onsubmit="handleJourneySubmit(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Date</label><input type="date" id="j-date" required class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" /></div>
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Vehicle Mode</label><select id="j-vehicle" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none"></select></div>
@@ -231,40 +230,14 @@
     oninput="updateJourneyDistancePreview()" />
 </div>
 
-            <section class="sm:col-span-2 relative overflow-hidden rounded-2xl border border-cyan-400/20 bg-gradient-to-br from-[#0b1d2b] via-[#081522] to-[#07101b] p-4 sm:p-5 shadow-[0_12px_35px_rgba(0,0,0,.28)]">
-              <div class="pointer-events-none absolute -right-12 -top-14 h-40 w-40 rounded-full bg-cyan-400/10 blur-3xl"></div>
-              <div class="relative flex flex-wrap items-center justify-between gap-3 mb-4">
-                <div class="flex items-center gap-3">
-                  <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-300/25 bg-cyan-300/10 text-cyan-300"><i class="fa-solid fa-gauge-high text-lg"></i></div>
-                  <div><div class="font-orbitron text-sm font-bold tracking-wide text-white">ODOMETER SCAN</div><p class="mt-1 text-[11px] font-rajdhani text-slate-400">Capture both readings. AI-assisted OCR will suggest the numbers for your review.</p></div>
-                </div>
-                <button type="button" onclick="startTripVoice()" class="inline-flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-3.5 py-2.5 text-xs font-bold text-cyan-200 transition hover:bg-cyan-300/20"><i class="fa-solid fa-microphone"></i><span>Voice trip details</span></button>
+            <section class="sm:col-span-2 rounded-2xl border border-cyan-400/20 bg-gradient-to-br from-[#0b1d2b] via-[#081522] to-[#07101b] p-4 sm:p-5 space-y-3">
+              <div class="flex items-center gap-3"><div class="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-300/25 bg-cyan-300/10 text-cyan-300"><i class="fa-solid fa-microphone text-lg"></i></div><div><div class="font-orbitron text-sm font-bold text-white">VOICE JOURNEY LOG</div><p class="text-[11px] text-slate-400">Dictate the route and odometer at the start, then dictate the final reading at the end.</p></div></div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" id="voice-start-trip" onclick="startJourneyByVoice()" class="rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-4 text-left text-amber-200 hover:bg-amber-300/20"><span class="block text-xs font-orbitron font-bold">01 · START JOURNEY</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Speak trip + starting KM</span></button>
+                <button type="button" id="voice-end-trip" onclick="endJourneyByVoice()" class="rounded-xl border border-cyan-300/40 bg-cyan-300/10 px-4 py-4 text-left text-cyan-200 hover:bg-cyan-300/20"><span class="block text-xs font-orbitron font-bold">02 · END JOURNEY</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Speak ending KM</span></button>
               </div>
-              <div class="relative grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div class="group rounded-2xl border border-amber-300/20 bg-[#050d17]/80 p-3 transition hover:border-amber-300/50">
-                  <div class="flex items-center justify-between mb-3"><span class="text-[10px] font-orbitron font-bold tracking-[.16em] text-amber-300">01 · START READING</span><i class="fa-solid fa-flag-checkered text-amber-300/70"></i></div>
-                  <label for="j-start-camera" class="relative flex min-h-[116px] cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-amber-300/25 bg-amber-300/[.04] transition hover:border-amber-300/60 hover:bg-amber-300/[.07]">
-                    <img id="j-start-photo-preview" class="hidden h-28 w-full object-contain" alt="Start odometer preview"/>
-                    <div id="j-start-photo-empty" class="pointer-events-none text-center px-3 py-4"><i class="fa-solid fa-camera text-2xl text-amber-300/80"></i><p class="mt-2 text-xs font-semibold text-slate-300">Take start odometer photo</p><p class="mt-1 text-[10px] text-slate-500">Tap to open your camera</p></div>
-                  </label>
-                  <input id="j-start-camera" type="file" accept="image/*" capture="environment" onchange="processOdometerPhoto('start',this.files[0])" class="hidden"/>
-                  <input id="j-start-gallery" type="file" accept="image/*" onchange="processOdometerPhoto('start',this.files[0])" class="hidden"/>
-                  <label for="j-start-gallery" class="mt-3 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-500/30 bg-slate-500/10 py-3 text-sm font-bold text-slate-100 transition hover:border-cyan-300/50 hover:bg-cyan-300/10"><i class="fa-solid fa-images text-base"></i> Choose from Gallery</label>
-                  <div id="j-start-photo-status" class="mt-2 min-h-4 text-center text-[10px] text-slate-500">No photo selected</div>
-                </div>
-                <div class="group rounded-2xl border border-cyan-300/20 bg-[#050d17]/80 p-3 transition hover:border-cyan-300/50">
-                  <div class="flex items-center justify-between mb-3"><span class="text-[10px] font-orbitron font-bold tracking-[.16em] text-cyan-300">02 · END READING</span><i class="fa-solid fa-flag text-cyan-300/70"></i></div>
-                  <label for="j-end-camera" class="relative flex min-h-[116px] cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-dashed border-cyan-300/25 bg-cyan-300/[.04] transition hover:border-cyan-300/60 hover:bg-cyan-300/[.07]">
-                    <img id="j-end-photo-preview" class="hidden h-28 w-full object-contain" alt="End odometer preview"/>
-                    <div id="j-end-photo-empty" class="pointer-events-none text-center px-3 py-4"><i class="fa-solid fa-camera text-2xl text-cyan-300/80"></i><p class="mt-2 text-xs font-semibold text-slate-300">Take end odometer photo</p><p class="mt-1 text-[10px] text-slate-500">Tap to open your camera</p></div>
-                  </label>
-                  <input id="j-end-camera" type="file" accept="image/*" capture="environment" onchange="processOdometerPhoto('end',this.files[0])" class="hidden"/>
-                  <input id="j-end-gallery" type="file" accept="image/*" onchange="processOdometerPhoto('end',this.files[0])" class="hidden"/>
-                  <label for="j-end-gallery" class="mt-3 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-500/30 bg-slate-500/10 py-3 text-sm font-bold text-slate-100 transition hover:border-cyan-300/50 hover:bg-cyan-300/10"><i class="fa-solid fa-images text-base"></i> Choose from Gallery</label>
-                  <div id="j-end-photo-status" class="mt-2 min-h-4 text-center text-[10px] text-slate-500">No photo selected</div>
-                </div>
-              </div>
-              <div class="relative mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-cyan-300/10 bg-cyan-300/[.05] px-3 py-2.5"><i class="fa-solid fa-wand-magic-sparkles text-cyan-300"></i><p id="j-photo-help" class="text-[11px] font-rajdhani text-slate-300">OCR suggests the odometer reading. Verify or correct it in the fields below. Photos are automatically deleted after 5 days.</p></div>
+              <div id="voice-journey-status" class="rounded-xl bg-black/20 p-3 text-xs text-slate-300">No active voice journey. Start by dictating your route and starting odometer.</div>
+              <p class="text-[11px] text-slate-500">Example: “KBT to Chennai via Kuthambakkam and Egattur, starting odometer 99,980 kilometers.”</p>
             </section>
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Start Odometer (Optional)</label><input type="number" step="0.1" id="j-start-odo" placeholder="e.g. 12450" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" oninput="updateJourneyDistancePreview()" /></div>
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">End Odometer (Optional)</label><input type="number" step="0.1" id="j-end-odo" placeholder="e.g. 12495.5" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" oninput="updateJourneyDistancePreview()" /></div>
@@ -1236,23 +1209,81 @@
     }
 
 
-    // Odometer photo capture: temporary browser storage until the journey is saved.
-    const odoPhotoDB = (() => new Promise((resolve,reject) => {
-      if (!('indexedDB' in window)) { reject(new Error('This browser does not support temporary photo storage.')); return; }
-      const req=indexedDB.open('akash_drivelog_odo_photos',1);
-      req.onupgradeneeded=()=>{ if(!req.result.objectStoreNames.contains('photos')) req.result.createObjectStore('photos'); };
-      req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error || new Error('Could not open photo storage.'));
-    }))();
-    async function saveOdoPhoto(key,data){const db=await odoPhotoDB;return new Promise((res,rej)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').put(data,key);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}
-    async function getOdoPhoto(key){const db=await odoPhotoDB;return new Promise((res,rej)=>{const q=db.transaction('photos').objectStore('photos').get(key);q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error);});}
-    async function clearOdoPhotos(){const db=await odoPhotoDB;return new Promise((res,rej)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').clear();tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});}
-    function compressOdoPhoto(file){return new Promise((resolve,reject)=>{const img=new Image();let url;try{url=URL.createObjectURL(file);}catch(e){reject(e);return;}img.onload=()=>{try{const scale=Math.min(1,1200/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));const ctx=c.getContext('2d');if(!ctx)throw new Error('Photo editor is unavailable.');ctx.drawImage(img,0,0,c.width,c.height);const data=c.toDataURL('image/jpeg',0.7);URL.revokeObjectURL(url);resolve(data);}catch(e){URL.revokeObjectURL(url);reject(e);}};img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('This image format could not be opened. Try JPG or PNG.'));};img.src=url;});}
-    function prepareOdometerScan(dataUrl){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{try{const maxSide=1800,scale=Math.min(1.5,maxSide/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale));const ctx=c.getContext('2d');if(!ctx)throw new Error('Could not prepare photo for scanning.');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(img,0,0,c.width,c.height);const pixels=ctx.getImageData(0,0,c.width,c.height);for(let i=0;i<pixels.data.length;i+=4){const v=0.299*pixels.data[i]+0.587*pixels.data[i+1]+0.114*pixels.data[i+2];pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=v;}ctx.putImageData(pixels,0,0);resolve(c.toDataURL('image/png'));}catch(e){reject(e);}};img.onerror=()=>reject(new Error('Could not open this photo.'));img.src=dataUrl;});}
-    function extractOdometerCandidates(text){const found=(String(text||'').replace(/[Oo]/g,'0').match(/\d[\d\s,.-]{3,10}\d/g)||[]).map(v=>v.replace(/\D/g,'')).filter(v=>/^\d{5,7}$/.test(v));return found;}
-    async function scanOdometerAutomatically(dataUrl){if(!window.Tesseract||typeof Tesseract.recognize!=='function')return {reading:'',candidates:[],reason:'OCR library unavailable'};const scan=await prepareOdometerScan(dataUrl);const modes=['6','11','12'];const votes={};for(const mode of modes){try{const result=await Tesseract.recognize(scan,'eng',{tessedit_char_whitelist:'0123456789Oo',tessedit_pageseg_mode:mode,preserve_interword_spaces:'1'});const candidates=extractOdometerCandidates(result.data&&result.data.text);for(const value of new Set(candidates))votes[value]=(votes[value]||0)+1;}catch(err){console.warn('OCR pass '+mode+' failed',err);}}const ranked=Object.entries(votes).sort((a,b)=>b[1]-a[1]||Number(b[0])-Number(a[0])).map(x=>x[0]);if(!ranked.length)return {reading:'',candidates:[],reason:'No clear odometer number detected'};if(ranked.length===1||votes[ranked[0]]>votes[ranked[1]])return {reading:ranked[0],candidates:ranked,reason:'Detected across full dashboard'};return {reading:'',candidates:ranked,reason:'Multiple possible readings detected'};}
-    function chooseOdometerCandidate(which,reading){if(!/^\\d{5,7}$/.test(String(reading)))return;const field=document.getElementById(which==='start'?'j-start-odo':'j-end-odo');if(field){field.value=reading;updateJourneyDistancePreview();}const status=document.getElementById('j-'+which+'-photo-status');if(status)status.textContent='✓ Selected '+reading+' km · Please verify before saving';}
-    async function processOdometerPhoto(which,file){if(!file)return;const status=document.getElementById('j-'+which+'-photo-status');status.textContent='Preparing photo…';try{if(!file.type||!file.type.startsWith('image/'))throw new Error('Please choose an image file.');const data=await compressOdoPhoto(file);await saveOdoPhoto(which,data);const preview=document.getElementById('j-'+which+'-photo-preview');const empty=document.getElementById('j-'+which+'-photo-empty');if(preview){preview.src=data;preview.classList.remove('hidden');}if(empty)empty.classList.add('hidden');status.textContent='✓ Photo saved · Automatically detecting odometer…';let result={reading:'',candidates:[],reason:'Could not read the display'};try{result=await scanOdometerAutomatically(data);}catch(ocrErr){console.warn('Automatic odometer OCR failed; photo remains saved.',ocrErr);}if(result.reading){const field=document.getElementById(which==='start'?'j-start-odo':'j-end-odo');if(field){field.value=result.reading;updateJourneyDistancePreview();}status.textContent='✓ Possible reading: '+result.reading+' km · Verify or correct below';}else if(result.candidates&&result.candidates.length){const options=result.candidates.slice(0,6).map(v=>'<button type="button" data-odo-candidate="'+v+'" class="rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 font-bold text-cyan-100 hover:bg-cyan-300/20">'+v+' km</button>').join('');status.innerHTML='<div class="space-y-2"><div class="font-semibold text-amber-200">Several possible readings found. Select the total odometer reading:</div><div class="flex flex-wrap gap-2">'+options+'</div><div class="text-slate-400">Or enter the correct reading in the odometer field.</div></div>';status.querySelectorAll('[data-odo-candidate]').forEach(button=>button.addEventListener('click',()=>chooseOdometerCandidate(which,button.dataset.odoCandidate)));}else status.textContent='✓ Photo saved · '+result.reason+'. Enter the reading manually.';}catch(err){console.error('Odometer photo error:',err);status.textContent='Photo failed: '+(err&&err.message?err.message:'Please try another image.');}}
-    function startTripVoice(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){alertCustom('Voice dictation is not supported in this browser. You can type the details.');return;}const rec=new SR();rec.lang='en-IN';rec.interimResults=false;rec.onresult=e=>{const t=e.results[0][0].transcript;const set=(id,v)=>{if(v)document.getElementById(id).value=v.trim();};const name=t.match(/(?:trip name|trip called|route name)\s+(.+?)(?=\s+(?:from|to)\s+|$)/i);const from=t.match(/\bfrom\s+(.+?)(?=\s+to\s+|$)/i);const to=t.match(/\bto\s+(.+?)(?=\s+(?:via|through)\s+|$)/i);const via=t.match(/\b(?:via|through)\s+(.+)$/i);set('j-name',name&&name[1]);set('j-start',from&&from[1]);set('j-dest',to&&to[1]);if(via){calcStops=[via[1].trim()];}alertCustom('Heard: '+t);};rec.onerror=()=>alertCustom('Microphone unavailable. Check browser permission and try again.');rec.start();}
+    // Voice-first journey workflow. Speech is always reviewed before it is saved.
+    function listenForJourneySpeech(onText) {
+      const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+      if(!SR){alertCustom('Voice dictation is not supported in this browser. Please use manual entry.');return;}
+      const rec=new SR();rec.lang='en-IN';rec.interimResults=false;rec.maxAlternatives=1;
+      const status=document.getElementById('voice-journey-status');
+      if(status)status.textContent='Listening… speak clearly after the microphone opens.';
+      rec.onresult=e=>{const spoken=e.results[0][0].transcript||'';if(status)status.textContent='Heard: '+spoken;onText(spoken);};
+      rec.onerror=e=>{console.error('Voice recognition:',e.error);if(status)status.textContent='Microphone could not recognize speech. You can enter the values manually.';};
+      rec.onend=()=>{};
+      try{rec.start();}catch(err){console.error(err);if(status)status.textContent='Could not start microphone. Check browser microphone permission.';}
+    }
+    function extractOdometerReading(text) {
+      const m=String(text).replace(/,/g,'').match(/(\\d{4,7})(?:\\s*(?:km|kilomet(?:er|re)s?))?/i);
+      return m?Number(m[1]):0;
+    }
+    function parseVoiceRoute(text) {
+      const raw=String(text).replace(/[.,]/g,' ').replace(/\\s+/g,' ').trim();
+      const route=raw.match(/\\bfrom\\s+(.+?)\\s+to\\s+(.+?)(?=\\s+(?:via|through|starting|start(?:ing)?\\s+odometer|odometer|\\d{4,7})|$)/i)
+        || raw.match(/^(.+?)\\s+to\\s+(.+?)(?=\\s+(?:via|through|starting|start(?:ing)?\\s+odometer|odometer|\\d{4,7})|$)/i);
+      const viaMatch=raw.match(/\\b(?:via|through)\\s+(.+?)(?=\\s+(?:starting|start(?:ing)?\\s+odometer|odometer|\\d{4,7})|$)/i);
+      const odo=extractOdometerReading(raw);
+      let from='',to='';
+      if(route){from=route[1].trim();to=route[2].trim();}
+      return {from,to,stops:viaMatch?viaMatch[1].split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean):[],odo};
+    }
+    function startJourneyByVoice() {
+      listenForJourneySpeech(spoken=>{
+        const p=parseVoiceRoute(spoken);
+        if(!p.odo){alertCustom('I could not identify the starting odometer. Please dictate the reading, for example 99,980 km.');return;}
+        if(p.from)document.getElementById('j-start').value=p.from.toUpperCase();
+        if(p.to)document.getElementById('j-dest').value=p.to.toUpperCase();
+        if(p.stops.length){calcStops=p.stops;const box=document.getElementById('calc-stops-container');if(box)box.innerHTML=p.stops.map(v=>'<div class="text-xs text-cyan-200">VIA · '+v+'</div>').join('');}
+        document.getElementById('j-start-odo').value=p.odo;
+        document.getElementById('j-end-odo').value='';
+        document.getElementById('j-dist').value='';
+        updateJourneyDistancePreview();
+        const summary='Start: '+(p.from||'Not specified')+'\\nVia: '+(p.stops.join(' → ')||'None')+'\\nDestination: '+(p.to||'Not specified')+'\\nStarting odometer: '+p.odo.toLocaleString('en-IN')+' km';
+        if(!confirm('Please confirm the journey details:\\n\\n'+summary+'\\n\\nStart this journey?'))return;
+        const draft={date:document.getElementById('j-date').value,vehicle:document.getElementById('j-vehicle').value,tripName:document.getElementById('j-name').value.trim()||((p.from||'TRIP')+' TO '+(p.to||'DESTINATION')),startPlace:(p.from||document.getElementById('j-start').value).toUpperCase(),destination:(p.to||document.getElementById('j-dest').value).toUpperCase(),stops:p.stops,startOdo:p.odo,startedAt:new Date().toISOString()};
+        localStorage.setItem('akash_active_voice_journey',JSON.stringify(draft));
+        document.getElementById('j-name').value=draft.tripName;
+        if(document.getElementById('j-date'))document.getElementById('j-date').value=draft.date;
+        const status=document.getElementById('voice-journey-status');
+        if(status)status.textContent='Journey started ✓ '+draft.startPlace+' → '+draft.destination+' · Start odometer '+p.odo.toLocaleString('en-IN')+' km. At the destination, tap END JOURNEY and dictate the final reading.';
+        alertCustom('Journey start confirmed. Your starting reading is saved on this device.');
+      });
+    }
+    function endJourneyByVoice() {
+      const raw=localStorage.getItem('akash_active_voice_journey');
+      if(!raw){alertCustom('No active journey found. Start a journey first.');return;}
+      let draft;try{draft=JSON.parse(raw);}catch(e){alertCustom('Active journey data is unreadable.');return;}
+      listenForJourneySpeech(spoken=>{
+        const endOdo=extractOdometerReading(spoken);
+        if(!endOdo){alertCustom('I could not identify the ending odometer. Please say the number followed by kilometers.');return;}
+        const startOdo=Number(draft.startOdo)||0;
+        if(endOdo<=startOdo){alertCustom('Ending odometer must be greater than the starting reading. Please check it.');return;}
+        const distance=Number((endOdo-startOdo).toFixed(1));
+        const summary='Trip: '+draft.tripName+'\\nRoute: '+draft.startPlace+' → '+(draft.stops||[]).join(' → ')+' → '+draft.destination+'\\nStart: '+startOdo.toLocaleString('en-IN')+' km\\nEnd: '+endOdo.toLocaleString('en-IN')+' km\\nDistance: '+distance+' km';
+        if(!confirm('Confirm and save this completed journey?\\n\\n'+summary))return;
+        document.getElementById('j-date').value=draft.date;
+        document.getElementById('j-vehicle').value=draft.vehicle;
+        document.getElementById('j-name').value=draft.tripName;
+        document.getElementById('j-start').value=draft.startPlace;
+        document.getElementById('j-dest').value=draft.destination;
+        document.getElementById('j-start-odo').value=startOdo;
+        document.getElementById('j-end-odo').value=endOdo;
+        document.getElementById('j-dist').value='';
+        calcStops=Array.isArray(draft.stops)?draft.stops:[];
+        document.getElementById('j-round-trip').checked=false;
+        updateJourneyDistancePreview();
+        const form=document.querySelector('form[onsubmit="handleJourneySubmit(event)"]');
+        if(form)form.requestSubmit();
+      });
+    }
 
     async function handleJourneySubmit(e) {
       e.preventDefault();
@@ -1291,9 +1322,10 @@
         }
       } catch(photoErr) { console.error(photoErr); alertCustom('Journey saved, but photo upload could not be confirmed. Keep the photos and retry after checking your Sheet link.'); }
       e.target.reset();
-      ['j-start-photo-status','j-end-photo-status'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='No photo selected';});
       calcStops = [];
       initApp();
+      localStorage.removeItem('akash_active_voice_journey');
+      const voiceStatus=document.getElementById('voice-journey-status');if(voiceStatus)voiceStatus.textContent='Journey saved successfully. Ready for your next trip.';
       alertCustom('Journey logged and synced successfully!');
     }
 
