@@ -1950,7 +1950,25 @@
         });
     }
 
-    let cloudActiveJourney = null;\n    let cloudActiveJourneys = [];\n    function chooseUnclosedTrip(list, message) {\n      const items=Array.isArray(list)?list:[];\n      if(!items.length)return null;\n      if(items.length===1)return items[0];\n      const menu=items.map((t,i)=>(i+1)+'. '+(t.tripName||'Untitled Trip')+' — '+(t.vehicle||'Vehicle')+' — '+(t.startPlace||'?')+' → '+(t.destination||'Route pending')+' — Start '+Number(t.startOdo||0).toLocaleString('en-IN')+' km').join('\\n');\n      const answer=prompt((message||'Choose an unclosed trip by number:')+'\\n\\n'+menu+'\\n\\nEnter a number:');\n      const n=Number(answer);return Number.isInteger(n)&&n>=1&&n<=items.length?items[n-1]:null;\n    }
+    let cloudActiveJourney = null;
+    let cloudActiveJourneys = [];
+
+    function chooseUnclosedTrip(list, message) {
+      const items = Array.isArray(list) ? list : [];
+      if (!items.length) return null;
+      if (items.length === 1) return items[0];
+      const menu = items.map((t, i) =>
+        (i + 1) + '. ' + (t.tripName || 'Untitled Trip') + ' — ' +
+        (t.vehicle || 'Vehicle') + ' — ' + (t.startPlace || '?') + ' → ' +
+        (t.destination || 'Route pending') + ' — Start ' +
+        Number(t.startOdo || 0).toLocaleString('en-IN') + ' km'
+      ).join('\n');
+      const answer = prompt((message || 'Choose an unclosed trip by number:') +
+        '\n\n' + menu + '\n\nEnter a number:');
+      const n = Number(answer);
+      return Number.isInteger(n) && n >= 1 && n <= items.length ? items[n - 1] : null;
+    }
+
     function setActiveJourneyUI(draft) {
       cloudActiveJourney=draft||null;
       const startBtn=document.getElementById('voice-start-trip');
