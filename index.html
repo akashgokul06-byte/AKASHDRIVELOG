@@ -1322,14 +1322,14 @@
       }
     }
     function extractOdometerReading(text) {
-      const m=String(text).replace(/,/g,'').match(/(\\d{4,7})(?:\\s*(?:km|kilomet(?:er|re)s?))?/i);
+      const m=String(text).replace(/,/g,'').match(/(\d{4,7})(?:\s*(?:km|kilomet(?:er|re)s?))?/i);
       return m?Number(m[1]):0;
     }
     function parseVoiceRoute(text) {
-      const raw=String(text).replace(/[.,]/g,' ').replace(/\\s+/g,' ').trim();
-      const route=raw.match(/\\bfrom\\s+(.+?)\\s+to\\s+(.+?)(?=\\s+(?:via|through|starting|start(?:ing)?\\s+odometer|odometer|\\d{4,7})|$)/i)
-        || raw.match(/^(.+?)\\s+to\\s+(.+?)(?=\\s+(?:via|through|starting|start(?:ing)?\\s+odometer|odometer|\\d{4,7})|$)/i);
-      const viaMatch=raw.match(/\\b(?:via|through)\\s+(.+?)(?=\\s+(?:starting|start(?:ing)?\\s+odometer|odometer|\\d{4,7})|$)/i);
+      const raw=String(text).replace(/[.,]/g,' ').replace(/\s+/g,' ').trim();
+      const route=raw.match(/\bfrom\s+(.+?)\s+to\s+(.+?)(?=\s+(?:via|through|starting|start(?:ing)?\s+odometer|odometer|\d{4,7})|$)/i)
+        || raw.match(/^(.+?)\s+to\s+(.+?)(?=\s+(?:via|through|starting|start(?:ing)?\s+odometer|odometer|\d{4,7})|$)/i);
+      const viaMatch=raw.match(/\b(?:via|through)\s+(.+?)(?=\s+(?:starting|start(?:ing)?\s+odometer|odometer|\d{4,7})|$)/i);
       const odo=extractOdometerReading(raw);
       let from='',to='';
       if(route){from=route[1].trim();to=route[2].trim();}
