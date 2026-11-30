@@ -1230,7 +1230,7 @@
         const startPhoto=await getOdoPhoto('start'), endPhoto=await getOdoPhoto('end');
         if(startPhoto || endPhoto){
           if(!sheetsWebhookUrl) throw new Error('Link the Google Sheet Web App before uploading odometer photos.');
-          syncToSheets('odometer_photos',{journeyId:String(newJ.id),photos:[startPhoto?{name:'start.jpg',dataUrl:startPhoto}:null,endPhoto?{name:'end.jpg',dataUrl:endPhoto}:null].filter(Boolean)});
+          await syncToSheets('odometer_photos',{journeyId:String(newJ.id),photos:[startPhoto?{name:'start.jpg',dataUrl:startPhoto}:null,endPhoto?{name:'end.jpg',dataUrl:endPhoto}:null].filter(Boolean)});
           await clearOdoPhotos();
         }
       } catch(photoErr) { console.error(photoErr); alertCustom('Journey saved, but photo upload could not be confirmed. Keep the photos and retry after checking your Sheet link.'); }
@@ -1696,12 +1696,12 @@
 
     function syncToSheets(type, payload) {
       if(!sheetsWebhookUrl) return;
-      fetch(sheetsWebhookUrl, {
+      return fetch(sheetsWebhookUrl, {
         method: 'POST',
         mode: 'no-cors',
         headers: { 'Content-Type': 'text/plain' },
         body: JSON.stringify({ type, payload })
-      }).catch(err => console.error("Cloud Sync Error:", err));
+      }).catch(err => { console.error("Cloud Sync Error:", err); throw err; });
     }
 
     function syncDataFromSheets(showAlert = false) {
