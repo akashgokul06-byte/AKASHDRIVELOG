@@ -1316,7 +1316,9 @@
       };
       journeys.unshift(newJ);
       localStorage.setItem('akash_journeys', JSON.stringify(journeys));
-      syncToSheets('journey', newJ);
+      const activeDraft=cloudActiveJourney||(()=>{try{return JSON.parse(localStorage.getItem('akash_active_voice_journey')||'null')}catch(e){return null}})();
+      if(activeDraft) syncToSheets('journey_complete',{...newJ,activeJourneyId:activeDraft.id});
+      else syncToSheets('journey', newJ);
       try {
         const startPhoto=await getOdoPhoto('start'), endPhoto=await getOdoPhoto('end');
         if(startPhoto || endPhoto){
@@ -1329,6 +1331,7 @@
       calcStops = [];
       initApp();
       localStorage.removeItem('akash_active_voice_journey');
+      cloudActiveJourney=null;setActiveJourneyUI(null);
       const voiceStatus=document.getElementById('voice-journey-status');if(voiceStatus)voiceStatus.textContent='Journey saved successfully. Ready for your next trip.';
       alertCustom('Journey logged and synced successfully!');
     }
