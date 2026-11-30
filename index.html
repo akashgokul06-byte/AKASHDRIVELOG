@@ -1236,6 +1236,7 @@
       return {from,to,stops:viaMatch?viaMatch[1].split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean):[],odo};
     }
     function startJourneyByVoice() {
+      if(cloudActiveJourney){askActiveJourneyChoice(cloudActiveJourney);return;}
       listenForJourneySpeech(spoken=>{
         const p=parseVoiceRoute(spoken);
         if(!p.odo){alertCustom('I could not identify the starting odometer. Please dictate the reading, for example 99,980 km.');return;}
@@ -1248,27 +1249,30 @@
         updateJourneyDistancePreview();
         const summary='Start: '+(p.from||'Not specified')+'\\nVia: '+(p.stops.join(' → ')||'None')+'\\nDestination: '+(p.to||'Not specified')+'\\nStarting odometer: '+p.odo.toLocaleString('en-IN')+' km';
         if(!confirm('Please confirm the journey details:\\n\\n'+summary+'\\n\\nStart this journey?'))return;
-        const draft={date:document.getElementById('j-date').value,vehicle:document.getElementById('j-vehicle').value,tripName:document.getElementById('j-name').value.trim()||((p.from||'TRIP')+' TO '+(p.to||'DESTINATION')),startPlace:(p.from||document.getElementById('j-start').value).toUpperCase(),destination:(p.to||document.getElementById('j-dest').value).toUpperCase(),stops:p.stops,startOdo:p.odo,startedAt:new Date().toISOString()};
-        localStorage.setItem('akash_active_voice_journey',JSON.stringify(draft));
-        document.getElementById('j-name').value=draft.tripName;
-        if(document.getElementById('j-date'))document.getElementById('j-date').value=draft.date;
-        const status=document.getElementById('voice-journey-status');
-        if(status)status.textContent='Journey started ✓ '+draft.startPlace+' → '+draft.destination+' · Start odometer '+p.odo.toLocaleString('en-IN')+' km. At the destination, tap END JOURNEY and dictate the final reading.';
-        alertCustom('Journey start confirmed. Your starting reading is saved on this device.');
+        if(cloudActiveJourney){alertCustom('An active trip already exists. Continue or replace it before starting another.');return;}
+        const spokenVehicle=detectVehicleFromSpeech(spoken);
+        const selectedVehicle=chooseVehicleFromSpeech(spokenVehicle)||document.getElementById('j-vehicle').value;
+        const draft={date:document.getElementById('j-date').value,vehicle:selectedVehicle,tripName:document.getElementById('j-name').value.trim()||((p.from||'TRIP')+' TO '+(p.to||'DESTINATION')),startPlace:(p.from||document.getElementById('j-start').value).toUpperCase(),destination:(p.to||document.getElementById('j-dest').value).toUpperCase(),stops:p.stops,startOdo:p.odo,startedAt:new Date().toISOString()};
+        if(!sheetsWebhookUrl){alertCustom('Connect your Google Sheets database before starting a voice journey.');return;}
+        fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_start',payload:draft})})
+          .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
+          .then(data=>{if(data.status!=='success'||!data.activeJourney)throw new Error('Cloud did not confirm the active trip.');localStorage.setItem('akash_active_voice_journey',JSON.stringify(data.activeJourney));restoreActiveJourney(data.activeJourney);alertCustom('Journey start confirmed and saved to Google Sheets.');})
+          .catch(err=>{console.error(err);alertCustom('Could not confirm cloud saving. Your trip has NOT been started. Check your Google Sheets connection.');});
       });
     }
     function endJourneyByVoice() {
-      const raw=localStorage.getItem('akash_active_voice_journey');
-      if(!raw){alertCustom('No active journey found. Start a journey first.');return;}
-      let draft;try{draft=JSON.parse(raw);}catch(e){alertCustom('Active journey data is unreadable.');return;}
+      const draft=cloudActiveJourney||(()=>{try{return JSON.parse(localStorage.getItem('akash_active_voice_journey')||'null')}catch(e){return null}})();
+      if(!draft){alertCustom('No active journey found. Start a journey first.');return;}
       listenForJourneySpeech(spoken=>{
+        const spokenVehicle=detectVehicleFromSpeech(spoken);
         const endOdo=extractOdometerReading(spoken);
         if(!endOdo){alertCustom('I could not identify the ending odometer. Please say the number followed by kilometers.');return;}
         const startOdo=Number(draft.startOdo)||0;
         if(endOdo<=startOdo){alertCustom('Ending odometer must be greater than the starting reading. Please check it.');return;}
         const distance=Number((endOdo-startOdo).toFixed(1));
-        const summary='Trip: '+draft.tripName+'\\nRoute: '+draft.startPlace+' → '+(draft.stops||[]).join(' → ')+' → '+draft.destination+'\\nStart: '+startOdo.toLocaleString('en-IN')+' km\\nEnd: '+endOdo.toLocaleString('en-IN')+' km\\nDistance: '+distance+' km';
+        const summary='Trip: '+draft.tripName+'\\nVehicle: '+(spokenVehicle||draft.vehicle)+'\\nRoute: '+draft.startPlace+' → '+(draft.stops||[]).join(' → ')+' → '+draft.destination+'\\nStart: '+startOdo.toLocaleString('en-IN')+' km\\nEnd: '+endOdo.toLocaleString('en-IN')+' km\\nDistance: '+distance+' km';
         if(!confirm('Confirm and save this completed journey?\\n\\n'+summary))return;
+        if(spokenVehicle)draft.vehicle=chooseVehicleFromSpeech(spokenVehicle);
         document.getElementById('j-date').value=draft.date;
         document.getElementById('j-vehicle').value=draft.vehicle;
         document.getElementById('j-name').value=draft.tripName;
@@ -1806,6 +1810,14 @@
               journeys = data.journeys.slice().sort(compareJourneysNewestFirst);
               localStorage.setItem('akash_journeys', JSON.stringify(journeys));
             }
+            if(Object.prototype.hasOwnProperty.call(data,'activeJourney')) {
+              const previous=cloudActiveJourney;
+              if(data.activeJourney) {
+                localStorage.setItem('akash_active_voice_journey',JSON.stringify(data.activeJourney));
+                if(!previous || String(previous.id||'')!==String(data.activeJourney.id||'')) askActiveJourneyChoice(data.activeJourney);
+                else setActiveJourneyUI(data.activeJourney);
+              } else { cloudActiveJourney=null;localStorage.removeItem('akash_active_voice_journey');setActiveJourneyUI(null); }
+            }
             if(data.fuel && data.fuel.length > 0) {
               fuelLogs = data.fuel;
               localStorage.setItem('akash_fuel', JSON.stringify(fuelLogs));
@@ -1852,6 +1864,55 @@
         });
     }
 
+    let cloudActiveJourney = null;
+    function setActiveJourneyUI(draft) {
+      cloudActiveJourney=draft||null;
+      const startBtn=document.getElementById('voice-start-trip');
+      const endBtn=document.getElementById('voice-end-trip');
+      const status=document.getElementById('voice-journey-status');
+      if(startBtn)startBtn.classList.toggle('opacity-40',!!draft);
+      if(endBtn)endBtn.classList.toggle('ring-2',!!draft);
+      if(status)status.textContent=draft
+        ? 'ACTIVE TRIP · '+(draft.vehicle||'Vehicle')+' · '+(draft.startPlace||'')+' → '+(draft.destination||'')+' · Start '+Number(draft.startOdo).toLocaleString('en-IN')+' km. Continue this trip and use END JOURNEY when you arrive.'
+        : 'No active trip. Dictate your route and starting odometer to begin.';
+    }
+    function restoreActiveJourney(draft) {
+      if(!draft)return;
+      document.getElementById('j-date').value=draft.date||document.getElementById('j-date').value;
+      document.getElementById('j-vehicle').value=draft.vehicle||document.getElementById('j-vehicle').value;
+      document.getElementById('j-name').value=draft.tripName||'';
+      document.getElementById('j-start').value=draft.startPlace||'';
+      document.getElementById('j-dest').value=draft.destination||'';
+      document.getElementById('j-start-odo').value=draft.startOdo||'';
+      document.getElementById('j-end-odo').value='';
+      calcStops=Array.isArray(draft.stops)?draft.stops:[];
+      setActiveJourneyUI(draft);
+    }
+    function askActiveJourneyChoice(draft) {
+      if(!draft)return;
+      const summary='Vehicle: '+(draft.vehicle||'')+'\\nRoute: '+(draft.startPlace||'')+' → '+(draft.destination||'')+'\\nStarting odometer: '+Number(draft.startOdo).toLocaleString('en-IN')+' km';
+      if(confirm('An active trip already exists.\\n\\n'+summary+'\\n\\nOK = CONTINUE this trip\\nCancel = START A NEW TRIP')){
+        restoreActiveJourney(draft);
+      } else if(confirm('Starting a new trip will replace the active trip details. Do you want to proceed?')){
+        fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_clear',payload:{reason:'replaced_by_new_trip'}})}).then(()=>{setActiveJourneyUI(null);localStorage.removeItem('akash_active_voice_journey');}).catch(console.error);
+      } else { restoreActiveJourney(draft); }
+    }
+    function detectVehicleFromSpeech(spoken) {
+      const t=String(spoken||'').toLowerCase();
+      const options=[...(Array.isArray(vehicles)?vehicles:[])];
+      for(const v of options){const n=String(v.name||'');if(n&&t.includes(n.toLowerCase()))return n;}
+      const known=['activa','car','bike','scooter','motorcycle'];
+      const hit=known.find(x=>new RegExp('\\\\b'+x+'\\\\b','i').test(t));
+      if(hit){const match=options.find(v=>String(v.name||'').toLowerCase().includes(hit));return match?match.name:(hit==='activa'?'Activa':hit.toUpperCase());}
+      return '';
+    }
+    function chooseVehicleFromSpeech(name) {
+      if(!name)return document.getElementById('j-vehicle').value;
+      const sel=document.getElementById('j-vehicle');
+      const opt=[...sel.options].find(o=>o.text.toLowerCase().includes(name.toLowerCase())||o.value.toLowerCase()===name.toLowerCase());
+      if(opt){sel.value=opt.value;return opt.value;}
+      return name;
+    }
     // WALLPAPER
     function openWallpaperModal() { document.getElementById('modal-wallpaper').classList.remove('hidden'); }
     function closeWallpaperModal() { document.getElementById('modal-wallpaper').classList.add('hidden'); }
