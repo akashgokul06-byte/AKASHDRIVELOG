@@ -339,7 +339,8 @@ function doGet(e) {
     var output = ContentService.createTextOutput(JSON.stringify({
       status: "success",
       journeys: journeys,
-      activeJourney: activeJourney,\n      activeJourneys: activeJourneys,
+      activeJourney: activeJourney,
+      activeJourneys: activeJourneys,
       fuel: fuel,
       maint: maint,
       mileageCalculations: mileageCalculations,
