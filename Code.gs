@@ -423,7 +423,10 @@ function doPost(e) {
     var p = data.payload;
     var time = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
 
-    if (type === "odometer_photos") {\n      saveOdometerPhotos_(p);\n    }\n    else if (type === "journey") {
+    if (type === "odometer_photos") {
+      saveOdometerPhotos_(p);
+    }
+    else if (type === "journey") {
       var s = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
       var localDrive = p.localDrive === true || String(p.localDrive).toLowerCase() === "true";
       var journeyDistance = localDrive ? 1 : (Number(p.distance) || 0);
