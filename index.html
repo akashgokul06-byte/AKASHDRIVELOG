@@ -1237,7 +1237,7 @@
       return {from,to,stops:viaMatch?viaMatch[1].split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean):[],odo};
     }
     function startJourneyByVoice() {
-      if(cloudActiveJourney){askActiveJourneyChoice(cloudActiveJourney);return;}
+      if(cloudActiveJourneys.length){ const choice=chooseUnclosedTrip(cloudActiveJourneys,'You have unclosed trips. Select one to continue, or cancel to start a NEW trip.'); if(choice){restoreActiveJourney(choice);return;} }
       const collect=(prompt,done)=>{const st=document.getElementById('voice-journey-status');if(st)st.textContent=prompt;listenForJourneySpeech(done);};
       collect('Step 1 of 3: Say the vehicle name, for example Car or Activa.',vehicleText=>{
         const vehicle=detectVehicleFromSpeech(vehicleText)||vehicleText.trim();
@@ -1352,7 +1352,12 @@
       journeys.unshift(newJ);
       localStorage.setItem('akash_journeys', JSON.stringify(journeys));
       const activeDraft=cloudActiveJourney||(()=>{try{return JSON.parse(localStorage.getItem('akash_active_voice_journey')||'null')}catch(e){return null}})();
-      if(activeDraft) syncToSheets('journey_complete',{...newJ,activeJourneyId:activeDraft.id});
+      if(activeDraft) {
+        syncToSheets('journey_complete',{...newJ,activeJourneyId:activeDraft.id})
+          .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
+          .then(data=>{if(data.status!=='success')throw new Error('Cloud refresh failed');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[];cloudActiveJourney=null;localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));localStorage.removeItem('akash_active_voice_journey');setActiveJourneyUI(null);})
+          .catch(err=>{console.error(err);alertCustom('Trip completion could not be verified in Google Sheets. Please sync before retrying.');});
+      }
       else syncToSheets('journey', newJ);
       try {
         const startPhoto=await getOdoPhoto('start'), endPhoto=await getOdoPhoto('end');
@@ -1848,13 +1853,21 @@
               journeys = data.journeys.slice().sort(compareJourneysNewestFirst);
               localStorage.setItem('akash_journeys', JSON.stringify(journeys));
             }
-            if(Object.prototype.hasOwnProperty.call(data,'activeJourney')) {
-              const previous=cloudActiveJourney;
-              if(data.activeJourney) {
-                localStorage.setItem('akash_active_voice_journey',JSON.stringify(data.activeJourney));
-                if(!previous || String(previous.id||'')!==String(data.activeJourney.id||'')) askActiveJourneyChoice(data.activeJourney);
-                else setActiveJourneyUI(data.activeJourney);
-              } else { cloudActiveJourney=null;localStorage.removeItem('akash_active_voice_journey');setActiveJourneyUI(null); }
+            if(Array.isArray(data.activeJourneys)) {
+              cloudActiveJourneys=data.activeJourneys;
+              localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));
+              if(cloudActiveJourney && !cloudActiveJourneys.some(t=>String(t.id)===String(cloudActiveJourney.id))) cloudActiveJourney=null;
+              if(cloudActiveJourneys.length===0) { cloudActiveJourney=null; localStorage.removeItem('akash_active_voice_journey'); setActiveJourneyUI(null); }
+              else {
+                const selected=cloudActiveJourney && cloudActiveJourneys.find(t=>String(t.id)===String(cloudActiveJourney.id));
+                if(selected) setActiveJourneyUI(selected);
+                else { const choice=chooseUnclosedTrip(cloudActiveJourneys,'Unclosed trips already exist. Which one would you like to continue?'); if(choice){restoreActiveJourney(choice);} else setActiveJourneyUI(null); }
+              }
+            } else if(Object.prototype.hasOwnProperty.call(data,'activeJourney')) {
+              cloudActiveJourneys=data.activeJourney?[data.activeJourney]:[];
+              cloudActiveJourney=data.activeJourney||null;
+              if(data.activeJourney){localStorage.setItem('akash_active_voice_journey',JSON.stringify(data.activeJourney));setActiveJourneyUI(data.activeJourney);}
+              else {localStorage.removeItem('akash_active_voice_journey');setActiveJourneyUI(null);}
             }
             if(data.fuel && data.fuel.length > 0) {
               fuelLogs = data.fuel;
@@ -1902,13 +1915,13 @@
         });
     }
 
-    let cloudActiveJourney = null;
+    let cloudActiveJourney = null;\n    let cloudActiveJourneys = [];\n    function chooseUnclosedTrip(list, message) {\n      const items=Array.isArray(list)?list:[];\n      if(!items.length)return null;\n      if(items.length===1)return items[0];\n      const menu=items.map((t,i)=>(i+1)+'. '+(t.tripName||'Untitled Trip')+' — '+(t.vehicle||'Vehicle')+' — '+(t.startPlace||'?')+' → '+(t.destination||'Route pending')+' — Start '+Number(t.startOdo||0).toLocaleString('en-IN')+' km').join('\\n');\n      const answer=prompt((message||'Choose an unclosed trip by number:')+'\\n\\n'+menu+'\\n\\nEnter a number:');\n      const n=Number(answer);return Number.isInteger(n)&&n>=1&&n<=items.length?items[n-1]:null;\n    }
     function setActiveJourneyUI(draft) {
       cloudActiveJourney=draft||null;
       const startBtn=document.getElementById('voice-start-trip');
       const endBtn=document.getElementById('voice-end-trip');
       const status=document.getElementById('voice-journey-status');
-      if(startBtn)startBtn.classList.toggle('opacity-40',!!draft);
+      if(startBtn)startBtn.classList.toggle('opacity-40',false);
       if(endBtn)endBtn.classList.toggle('ring-2',!!draft);
       if(status)status.textContent=draft
         ? 'ACTIVE TRIP · '+(draft.vehicle||'Vehicle')+' · '+(draft.startPlace||'')+' → '+(draft.destination||'')+' · Start '+Number(draft.startOdo).toLocaleString('en-IN')+' km. Continue this trip and use END JOURNEY when you arrive.'
