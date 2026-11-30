@@ -1241,13 +1241,19 @@
       const collect=(prompt,done)=>{const st=document.getElementById('voice-journey-status');if(st)st.textContent=prompt;listenForJourneySpeech(done);};
       collect('Step 1 of 3: Say the vehicle name, for example Car or Activa.',vehicleText=>{
         const vehicle=detectVehicleFromSpeech(vehicleText)||vehicleText.trim();
-        collect('Step 2 of 3: Say the trip name.',tripText=>{
+        const st=document.getElementById('voice-journey-status');if(st)st.textContent='Recognized vehicle: '+vehicle+' ✓';
+        collect('Vehicle recognized: '+vehicle+'. Step 2 of 3: Say the trip name.',tripText=>{
           const tripName=tripText.trim().replace(/[.]/g,'');
-          collect('Step 3 of 3: Say the starting odometer reading.',odoText=>{
+          if(st)st.textContent='Recognized vehicle: '+vehicle+' ✓ · Trip name: '+tripName+' ✓';
+          collect('Vehicle: '+vehicle+' · Trip: '+tripName+'. Step 3 of 3: Say the starting odometer reading.',odoText=>{
             const startOdo=extractOdometerReading(odoText);
             if(!startOdo){alertCustom('I could not identify the starting odometer. Please try again.');return;}
-            const selectedVehicle=chooseVehicleFromSpeech(vehicle)||document.getElementById('j-vehicle').value;
+            const selectedVehicle=detectVehicleFromSpeech(vehicle)||vehicle;
             const draft={id:String(Date.now()),date:document.getElementById('j-date').value,vehicle:selectedVehicle,tripName:tripName||'Untitled Trip',startPlace:'',destination:'',stops:[],startOdo,startedAt:new Date().toISOString()};
+            document.getElementById('j-vehicle').value=chooseVehicleFromSpeech(selectedVehicle)||document.getElementById('j-vehicle').value;
+            document.getElementById('j-name').value=draft.tripName;
+            document.getElementById('j-start-odo').value=startOdo;
+            if(st)st.textContent='PLEASE REVIEW BEFORE SAVING · Vehicle: '+draft.vehicle+' · Trip: '+draft.tripName+' · Starting KM: '+startOdo.toLocaleString('en-IN');
             const summary='Vehicle: '+draft.vehicle+'\\nTrip name: '+draft.tripName+'\\nStarting odometer: '+startOdo.toLocaleString('en-IN')+' km\\nRoute: To be added during the journey';
             if(!confirm('Confirm START JOURNEY?\\n\\n'+summary))return;
             if(!sheetsWebhookUrl){alertCustom('Connect Google Sheets before starting a trip.');return;}
@@ -1266,8 +1272,12 @@
         const p=parseVoiceRoute(spoken);
         if(!p.from&&!p.to&&!p.stops.length){alertCustom('Please say a route, for example: From KBT to Chennai via Kuthambakkam and Egattur.');return;}
         const updated={...draft,startPlace:p.from?(p.from.toUpperCase()):draft.startPlace,destination:p.to?p.to.toUpperCase():draft.destination,stops:p.stops.length?p.stops:draft.stops};
+        document.getElementById('j-start').value=updated.startPlace||'';
+        document.getElementById('j-dest').value=updated.destination||'';
+        calcStops=Array.isArray(updated.stops)?updated.stops:[];
         const summary='Vehicle: '+updated.vehicle+'\\nTrip: '+updated.tripName+'\\nFrom: '+(updated.startPlace||'Not given')+'\\nTo: '+(updated.destination||'Not given')+'\\nVia: '+(updated.stops||[]).join(', ');
-        if(!confirm('Update the active trip route?\\n\\n'+summary))return;
+        const status=document.getElementById('voice-journey-status');if(status)status.textContent='PLEASE REVIEW ROUTE BEFORE SAVING · '+summary.replace(/\\n/g,' · ');
+        if(!confirm('Review the recognized route and confirm to save it?\\n\\n'+summary))return;
         fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_update',payload:updated})})
           .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
           .then(data=>{if(data.status!=='success'||!data.activeJourney)throw new Error('Cloud update not confirmed');localStorage.setItem('akash_active_voice_journey',JSON.stringify(data.activeJourney));restoreActiveJourney(data.activeJourney);alertCustom('Active trip route updated.');})
@@ -1287,8 +1297,16 @@
         if(endOdo<=startOdo){alertCustom('Ending odometer must be greater than the starting reading. Please check it.');return;}
         const distance=Number((endOdo-startOdo).toFixed(1));
         const finalDraft={...draft,vehicle:spokenVehicle?chooseVehicleFromSpeech(spokenVehicle):draft.vehicle,startPlace:routeUpdate.from?routeUpdate.from.toUpperCase():draft.startPlace,destination:routeUpdate.to?routeUpdate.to.toUpperCase():draft.destination,stops:routeUpdate.stops.length?routeUpdate.stops:draft.stops};
+        document.getElementById('j-vehicle').value=chooseVehicleFromSpeech(finalDraft.vehicle)||document.getElementById('j-vehicle').value;
+        document.getElementById('j-start').value=finalDraft.startPlace||'';
+        document.getElementById('j-dest').value=finalDraft.destination||'';
+        document.getElementById('j-start-odo').value=startOdo;
+        document.getElementById('j-end-odo').value=endOdo;
+        calcStops=Array.isArray(finalDraft.stops)?finalDraft.stops:[];
+        updateJourneyDistancePreview();
         const summary='Trip: '+finalDraft.tripName+'\\nVehicle: '+finalDraft.vehicle+'\\nRoute: '+(finalDraft.startPlace||'Not given')+' → '+(finalDraft.stops||[]).join(' → ')+' → '+(finalDraft.destination||'Not given')+'\\nStart: '+startOdo.toLocaleString('en-IN')+' km\\nEnd: '+endOdo.toLocaleString('en-IN')+' km\\nDistance: '+distance+' km';
-        if(!confirm('Confirm and save this completed journey?\\n\\n'+summary))return;
+        const status=document.getElementById('voice-journey-status');if(status)status.textContent='PLEASE REVIEW COMPLETED TRIP BEFORE SAVING · '+summary.replace(/\\n/g,' · ');
+        if(!confirm('Review the recognized details. Save only after your confirmation?\\n\\n'+summary))return;
         draft.vehicle=finalDraft.vehicle;
         document.getElementById('j-date').value=draft.date;
         document.getElementById('j-vehicle').value=draft.vehicle;
