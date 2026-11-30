@@ -1268,12 +1268,12 @@
     }
 
 
-    // Voice input ends automatically after a short pause, then fills the form for review.
+    // One spoken answer per tap: capture one utterance, stop, then fill the form for review.
     let activeJourneyRecognition = null;
-    let journeySpeechSilenceTimer = null;
+    let journeySpeechStopTimer = null;
     let journeySpeechHardTimer = null;
     let journeySpeechFinalText = '';
-    let journeySpeechLastText = '';
+    let journeySpeechError = '';
     function setJourneyListeningUI(isListening, message) {
       const status = document.getElementById('voice-journey-status');
       const indicator = document.getElementById('voice-listening-indicator');
@@ -1287,9 +1287,9 @@
       if (stop) stop.classList.toggle('hidden', !isListening);
     }
     function stopJourneySpeech() {
-      if (journeySpeechSilenceTimer) clearTimeout(journeySpeechSilenceTimer);
+      if (journeySpeechStopTimer) clearTimeout(journeySpeechStopTimer);
       if (journeySpeechHardTimer) clearTimeout(journeySpeechHardTimer);
-      journeySpeechSilenceTimer = journeySpeechHardTimer = null;
+      journeySpeechStopTimer = journeySpeechHardTimer = null;
       if (activeJourneyRecognition) {
         try { activeJourneyRecognition.stop(); } catch (e) {}
       }
@@ -1311,31 +1311,25 @@
       const rec = new SR();
       activeJourneyRecognition = rec;
       journeySpeechFinalText = '';
-      journeySpeechLastText = '';
+      journeySpeechError = '';
       rec.lang = 'en-IN';
-      rec.interimResults = true;
+      rec.interimResults = false;
       rec.maxAlternatives = 1;
-      rec.continuous = true;
-      setJourneyListeningUI(true, '🎙️ LISTENING NOW — speak. I will stop after you pause and fill the details for confirmation.');
+      rec.continuous = false;
+      setJourneyListeningUI(true, '🎙️ LISTENING NOW — speak your answer. It will stop automatically when you finish.');
       rec.onstart = () => {
-        setJourneyListeningUI(true, '🎙️ LISTENING NOW — speak clearly. Pause when you have finished.');
-        journeySpeechHardTimer = setTimeout(() => stopJourneySpeech(), 20000);
+        setJourneyListeningUI(true, '🎙️ LISTENING NOW — speak clearly, then pause.');
+        journeySpeechHardTimer = setTimeout(() => stopJourneySpeech(), 15000);
       };
       rec.onresult = event => {
-        let interim = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const result = event.results[i];
-          const phrase = result[0] && result[0].transcript ? result[0].transcript.trim() : '';
-          if (!phrase) continue;
-          if (result.isFinal) journeySpeechFinalText = (journeySpeechFinalText + ' ' + phrase).trim();
-          else interim += phrase + ' ';
-        }
-        journeySpeechLastText = (journeySpeechFinalText + ' ' + interim).trim();
-        setJourneyListeningUI(true, journeySpeechLastText
-          ? '🎙️ LISTENING — ' + journeySpeechLastText + ' (pause to finish)'
-          : '🎙️ LISTENING NOW — speak clearly.');
-        if (journeySpeechSilenceTimer) clearTimeout(journeySpeechSilenceTimer);
-        if (journeySpeechLastText) journeySpeechSilenceTimer = setTimeout(() => stopJourneySpeech(), 2200);
+        const phrase = event.results && event.results[0] && event.results[0][0]
+          ? event.results[0][0].transcript.trim() : '';
+        if (!phrase) return;
+        journeySpeechFinalText = phrase;
+        setJourneyListeningUI(true, '✓ HEARD: ' + phrase + ' — finishing voice capture…');
+        // Single-utterance mode normally ends by itself; this is a reliable fallback.
+        if (journeySpeechStopTimer) clearTimeout(journeySpeechStopTimer);
+        journeySpeechStopTimer = setTimeout(() => stopJourneySpeech(), 900);
       };
       rec.onerror = event => {
         console.error('DriveLog speech recognition error:', event.error);
@@ -1347,22 +1341,25 @@
           'no-speech': 'No speech was detected. Tap the voice button and speak immediately.',
           'aborted': 'Voice input was cancelled.'
         };
-        setJourneyListeningUI(false, messages[event.error] || ('Microphone error: ' + event.error));
+        journeySpeechError = messages[event.error] || ('Microphone error: ' + event.error);
       };
       rec.onend = () => {
-        if (journeySpeechSilenceTimer) clearTimeout(journeySpeechSilenceTimer);
+        if (journeySpeechStopTimer) clearTimeout(journeySpeechStopTimer);
         if (journeySpeechHardTimer) clearTimeout(journeySpeechHardTimer);
-        journeySpeechSilenceTimer = journeySpeechHardTimer = null;
+        journeySpeechStopTimer = journeySpeechHardTimer = null;
         if (activeJourneyRecognition === rec) activeJourneyRecognition = null;
-        const spoken = (journeySpeechFinalText || journeySpeechLastText).trim();
+        if (journeySpeechError) {
+          setJourneyListeningUI(false, journeySpeechError);
+          return;
+        }
+        const spoken = journeySpeechFinalText.trim();
         if (spoken) {
-          setJourneyListeningUI(false, '✓ Voice captured: ' + spoken + ' — filling details. Please review before saving.');
+          setJourneyListeningUI(false, '✓ VOICE CAPTURE COMPLETE: ' + spoken + ' — filling the fields. Review and confirm before saving.');
           onText(spoken);
         } else {
           setJourneyListeningUI(false, 'No speech was captured. Tap the voice button and try again.');
         }
       };
-      // Start directly in the tap handler; awaiting getUserMedia can lose mobile tap activation.
       try { rec.start(); }
       catch (error) {
         console.error('DriveLog microphone start failed:', error);
