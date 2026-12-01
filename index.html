@@ -3085,19 +3085,20 @@
       const q=getPendingJourneySyncs().filter(x=>String(x.payload && x.payload.id)!==String(id));
       localStorage.setItem(PENDING_JOURNEY_SYNC_KEY,JSON.stringify(q));
     }
+    // Serialize JSONP calls because this Apps Script deployment has a verified
+    // fixed callback name. Never add cache-busting query parameters to this URL.
+    let sheetsJsonpQueue = Promise.resolve();
     function fetchSheetsJsonp(url) {
-      return new Promise((resolve, reject) => {
-        // Use the exact callback name verified to work against this deployment.
-        // Cloud Sync is serialized by its caller, so a stable callback is safe here.
+      const runRequest = () => new Promise((resolve, reject) => {
         const callbackName = 'driveLogCallbackTest';
         const script = document.createElement('script');
         let completed = false;
-        let timeoutId;
+        let timeoutId = null;
 
         function finish(error, data) {
           if (completed) return;
           completed = true;
-          clearTimeout(timeoutId);
+          if (timeoutId) clearTimeout(timeoutId);
           script.onload = null;
           script.onerror = null;
           if (script.parentNode) script.parentNode.removeChild(script);
@@ -3120,17 +3121,19 @@
         };
 
         script.onerror = function() {
-          finish(new Error('Google Sheets JSONP script could not be loaded. Check the deployed Web App URL and access.'));
+          finish(new Error('Google Sheets JSONP request failed. Verify the deployed Web App URL.'));
         };
 
-        const separator = url.indexOf('?') === -1 ? '?' : '&';
+        const cleanUrl = String(url || '').split('#')[0].replace(/[?&]callback=[^&]*/i, '').replace(/[?&]$/, '');
+        const separator = cleanUrl.indexOf('?') === -1 ? '?' : '&';
         script.async = true;
-        // Do not append a cache-busting query parameter. This deployment
-        // returns 404 when the extra "_" parameter is present.
-        script.src = url + separator +
-          'callback=' + encodeURIComponent(callbackName);
+        script.src = cleanUrl + separator + 'callback=' + encodeURIComponent(callbackName);
         document.head.appendChild(script);
       });
+
+      const request = sheetsJsonpQueue.then(runRequest, runRequest);
+      sheetsJsonpQueue = request.catch(() => undefined);
+      return request;
     }
 
     // All DriveLog writes use one transport: POST the change, then read the
