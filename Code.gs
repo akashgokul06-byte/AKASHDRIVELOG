@@ -442,10 +442,10 @@ function updateVehicleNameInLogSheet_(ss, sheetName, vehicleColumn, oldName, new
   if (!sh || sh.getLastRow() < 2) return;
   var range = sh.getRange(2, vehicleColumn, sh.getLastRow() - 1, 1);
   var values = range.getValues();
-  var oldKey = String(oldName || "").trim().replace(/\\s+/g, " ").toUpperCase();
+  var oldKey = String(oldName || "").trim().replace(/\s+/g, " ").toUpperCase();
   var changed = false;
   values.forEach(function(row) {
-    if (String(row[0] || "").trim().replace(/\\s+/g, " ").toUpperCase() === oldKey) {
+    if (String(row[0] || "").trim().replace(/\s+/g, " ").toUpperCase() === oldKey) {
       row[0] = newName;
       changed = true;
     }
