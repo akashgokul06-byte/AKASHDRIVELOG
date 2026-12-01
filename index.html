@@ -994,6 +994,7 @@
         localStorage.setItem('akash_sheets_url', sheetsWebhookUrl);
       }
       ensureOtherBikeVehicle(false);
+      flushPendingJourneySyncs();
       document.getElementById('sheets-url-input').value = sheetsWebhookUrl;
       document.getElementById('custom-reminder-email').value = reminderEmail;
       document.getElementById('nav-email-display').innerText = `NOTIFICATION: ${reminderEmail}`;
@@ -2495,7 +2496,16 @@
           .then(data=>{if(data.status!=='success')throw new Error('Cloud refresh failed');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[];localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));const next=cloudActiveJourneys[0]||null;if(next){localStorage.setItem('akash_active_voice_journey',JSON.stringify(next));restoreActiveJourney(next);}else{cloudActiveJourney=null;localStorage.removeItem('akash_active_voice_journey');setActiveJourneyUI(null);}})
           .catch(err=>{console.error(err);alertCustom('Trip completion could not be verified in Google Sheets. Please sync before retrying.');});
       }
-      else syncToSheets('journey', newJ);
+      else {
+        try { await syncToSheets('journey', newJ); }
+        catch(syncErr) {
+          console.error('Journey cloud save not confirmed:',syncErr);
+          e.target.reset(); calcStops=[]; initApp();
+          alertCustom('Journey is saved on this device but NOT confirmed in Google Sheets. It is safely queued for retry. Keep this device data; do not enter it again.');
+          flushPendingJourneySyncs();
+          return;
+        }
+      }
       try {
         const startPhoto=await getOdoPhoto('start'), endPhoto=await getOdoPhoto('end');
         if(startPhoto || endPhoto){
@@ -2516,7 +2526,7 @@
         restoreActiveJourney(next);
       }
       const voiceStatus=document.getElementById('voice-journey-status');if(voiceStatus)voiceStatus.textContent=cloudActiveJourneys.length?'Journey completed. Another open journey is ready to continue.':'Journey saved successfully. Ready for your next trip.';
-      alertCustom('Journey logged and synced successfully!');
+      alertCustom('Journey logged and confirmed in Google Sheets!');
     }
 
     // FUEL & MAINT
@@ -3065,8 +3075,49 @@
       alertCustom('Google Sheet webhook saved successfully!');
     }
 
+    const PENDING_JOURNEY_SYNC_KEY = 'akash_pending_journey_syncs';
+    let journeySyncInProgress = false;
+    function getPendingJourneySyncs() {
+      try { const q=JSON.parse(localStorage.getItem(PENDING_JOURNEY_SYNC_KEY)||'[]'); return Array.isArray(q)?q:[]; }
+      catch(e) { return []; }
+    }
+    function storePendingJourneySync(item) {
+      const q=getPendingJourneySyncs();
+      const id=String(item.payload && item.payload.id || '');
+      if(!id) throw new Error('Journey ID is missing; cannot queue a safe cloud save.');
+      if(!q.some(x=>String(x.payload && x.payload.id)===id)) q.push(item);
+      localStorage.setItem(PENDING_JOURNEY_SYNC_KEY,JSON.stringify(q));
+    }
+    function removePendingJourneySync(id) {
+      const q=getPendingJourneySyncs().filter(x=>String(x.payload && x.payload.id)!==String(id));
+      localStorage.setItem(PENDING_JOURNEY_SYNC_KEY,JSON.stringify(q));
+    }
+    async function postAndConfirmJourney(type,payload) {
+      if(!sheetsWebhookUrl) throw new Error('Google Sheets is not connected on this device.');
+      await fetch(sheetsWebhookUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type,payload})});
+      const response=await fetch(sheetsWebhookUrl,{cache:'no-store'});
+      const data=await response.json();
+      const id=String(payload.id||'');
+      const saved=Array.isArray(data.journeys)&&data.journeys.some(j=>String(j.id)===id);
+      if(data.status!=='success'||!saved) throw new Error('Google Sheets has not confirmed this journey yet. It remains queued on this device.');
+      removePendingJourneySync(id);
+      return true;
+    }
+    async function flushPendingJourneySyncs() {
+      if(journeySyncInProgress||!sheetsWebhookUrl||!navigator.onLine) return;
+      journeySyncInProgress=true;
+      try {
+        const queue=getPendingJourneySyncs();
+        for(const item of queue) await postAndConfirmJourney(item.type,item.payload);
+      } catch(err) { console.warn('Pending journey sync remains queued:',err); }
+      finally { journeySyncInProgress=false; }
+    }
     function syncToSheets(type, payload) {
-      if(!sheetsWebhookUrl) return;
+      if(type==='journey') {
+        storePendingJourneySync({type,payload});
+        return postAndConfirmJourney(type,payload);
+      }
+      if(!sheetsWebhookUrl) return Promise.resolve(false);
       return fetch(sheetsWebhookUrl, {
         method: 'POST',
         mode: 'no-cors',
@@ -3074,6 +3125,7 @@
         body: JSON.stringify({ type, payload })
       }).catch(err => { console.error("Cloud Sync Error:", err); throw err; });
     }
+    window.addEventListener('online',flushPendingJourneySyncs);
 
     function syncDataFromSheets(showAlert = false) {
       if(!sheetsWebhookUrl) {
