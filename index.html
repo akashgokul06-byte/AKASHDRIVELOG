@@ -576,6 +576,13 @@
             <div><h4 class="font-orbitron text-sm font-bold text-cyan-400">PAST MILEAGE CALCULATIONS</h4><p class="text-[11px] font-rajdhani text-slate-500">Showing saved records for the selected vehicle.</p></div>
             <select id="calc-history-vehicle" onchange="renderMileageHistory()" class="bg-[#06101c] border border-[#132840] rounded-xl px-3 py-2 text-xs text-slate-100 outline-none"></select>
           </div>
+          <div id="history-filter-summary" class="flex flex-wrap items-center justify-between gap-3 mb-3 rounded-xl border border-[#17334a] bg-[#071421] px-4 py-3">
+            <div class="text-[10px] font-orbitron font-bold tracking-wider text-slate-400">FILTERED RESULTS</div>
+            <div class="flex items-center gap-5">
+              <div><span class="text-[10px] uppercase text-slate-500 mr-2">Trips</span><strong id="history-filter-trip-count" class="font-orbitron text-sm text-amber-400">0</strong></div>
+              <div><span class="text-[10px] uppercase text-slate-500 mr-2">Total KM</span><strong id="history-filter-total-km" class="font-orbitron text-sm text-cyan-300">0.00 KM</strong></div>
+            </div>
+          </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs sm:text-sm font-rajdhani">
               <thead><tr class="border-b border-[#132840] text-slate-400 uppercase font-orbitron">
@@ -2359,6 +2366,11 @@
           return vehicleMatches&&tripTypeMatches&&yearMatches&&monthMatches&&dateMatches;
         })
         .sort(compareJourneysNewestFirst);
+      const filteredTotalKm=filtered.reduce((sum,j)=>sum+journeyDistanceKm(j),0);
+      const countEl=document.getElementById('history-filter-trip-count');
+      const totalEl=document.getElementById('history-filter-total-km');
+      if(countEl)countEl.textContent=String(filtered.length);
+      if(totalEl)totalEl.textContent=filteredTotalKm.toFixed(2)+' KM';
       if(!filtered.length){tb.innerHTML='<tr><td colspan="7" class="py-8 px-4 text-center text-slate-500">No journeys match the selected filters.</td></tr>';return;}
       tb.innerHTML=filtered.map(j=>{const s=Array.isArray(j.stops)?j.stops:(Array.isArray(j.via)?j.via:[]);const routeHtml=isLocalTripJourney(j)?'KADAMBATHUR':`${j.startPlace||''}${s.length?' → <span class=\"text-cyan-300\">VIA '+s.join(' → ')+'</span> → ':' → '}${j.destination||''}`;return `<tr class="border-b border-[#132840]/50 hover:bg-[#06101c]/50">
         <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${formatJourneyDateDisplay(j.date)}</td><td class="py-3 px-4 text-amber-400 font-bold">${getCurrentFleetDisplayName(j.vehicle)}</td><td class="py-3 px-4">${j.tripName||'-'}</td>
