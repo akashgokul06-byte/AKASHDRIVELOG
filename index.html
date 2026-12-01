@@ -78,6 +78,9 @@
         background-attachment: scroll;
       }
     }
+    /* DriveLog text fields always display uppercase; values are normalized in JavaScript too. */
+    input[type="text"], textarea { text-transform: uppercase; }
+    .drivelog-uppercase { text-transform: uppercase; }
     #voice-journey-status.is-listening {
       border: 1px solid rgba(34,211,238,.75);
       background: rgba(8,47,73,.8);
@@ -594,6 +597,14 @@
 
   <!-- APP LOGIC SCRIPT -->
   <script>
+    // Enforce uppercase for all user-entered text, including voice-filled and dynamically added fields.
+    (function installUppercaseInputRule(){
+      const normalize=el=>{if(!el||!el.matches)return;if(el.matches('input[type="text"], textarea')){const a=el.selectionStart,b=el.selectionEnd;const upper=el.value.toLocaleUpperCase();if(el.value!==upper){el.value=upper;try{el.setSelectionRange(a,b);}catch(_){}}}};
+      document.addEventListener('input',event=>normalize(event.target),true);
+      document.addEventListener('change',event=>normalize(event.target),true);
+      document.addEventListener('paste',event=>{const el=event.target;if(el&&el.matches&&el.matches('input[type="text"], textarea'))setTimeout(()=>normalize(el),0);},true);
+      document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('input[type="text"], textarea').forEach(normalize));
+    })();
     let activeTab = 'dashboard';
     let currentVehicle = 'Car Mode';
     let journeys = JSON.parse(localStorage.getItem('akash_journeys')) || [
@@ -1342,7 +1353,7 @@
         let interim='';
         for(let i=event.resultIndex;i<event.results.length;i++){
           const result=event.results[i];
-          const phrase=result[0]&&result[0].transcript?result[0].transcript.trim():'';
+          const phrase=result[0]&&result[0].transcript?result[0].transcript.trim().toLocaleUpperCase():'';
           if(!phrase)continue;
           if(result.isFinal)journeySpeechFinalText=(journeySpeechFinalText+' '+phrase).trim();
           else interim+=(phrase+' ');
@@ -1403,7 +1414,7 @@
     }
     function buildAndSaveVoiceStartJourney(vehicleText,tripText,odoText) {
       const vehicle=detectVehicleFromSpeech(vehicleText)||String(vehicleText||'').trim();
-      const tripName=String(tripText||'').trim().replace(/[.]/g,'')||'Untitled Trip';
+      const tripName=String(tripText||'').trim().replace(/[.]/g,'').toLocaleUpperCase()||'UNTITLED TRIP';
       const startOdo=extractOdometerReading(odoText);
       if(!vehicle){setJourneyListeningUI(false,'Vehicle not recognized. Please include “Vehicle car” or your vehicle name.');return;}
       if(!startOdo){setJourneyListeningUI(false,'Starting odometer not recognized. Please say the reading, for example “nine zero nine three six”.');return;}
@@ -1468,6 +1479,49 @@
         });
       });
     }
+    let routeEditorResolver=null;
+    function showRouteEditor(title, route) {
+      return new Promise(resolve=>{
+        if(routeEditorResolver) routeEditorResolver(null);
+        routeEditorResolver=resolve;
+        let modal=document.getElementById('route-edit-modal');
+        if(!modal){
+          modal=document.createElement('div');
+          modal.id='route-edit-modal';
+          modal.className='fixed inset-0 z-[130] flex items-center justify-center bg-black/85 backdrop-blur-md p-3';
+          modal.innerHTML='<div class="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-cyan-400/40 bg-[#091524] shadow-2xl"><div class="h-1.5 bg-gradient-to-r from-amber-400 via-cyan-400 to-emerald-400"></div><div class="space-y-4 p-4 sm:p-5"><div><p class="font-orbitron text-xs font-bold tracking-widest text-cyan-300">VOICE ROUTE REVIEW</p><h3 id="route-edit-title" class="mt-1 font-orbitron text-base font-bold text-amber-300"></h3><p class="mt-1 text-xs text-slate-400">Correct any town name before saving. Add or remove VIA stops as needed.</p></div><div class="space-y-3"><label class="block text-[10px] font-orbitron text-slate-400">FROM<input id="route-edit-from" type="text" autocomplete="off" class="drivelog-uppercase mt-1 w-full rounded-xl border border-[#24405d] bg-[#06101c] px-3 py-3 text-sm text-slate-100 outline-none focus:border-amber-400"></label><div><div class="mb-2 flex items-center justify-between"><span class="text-[10px] font-orbitron text-cyan-300">VIA STOPS</span><button type="button" id="route-edit-add" class="rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-3 py-2 text-[10px] font-orbitron font-bold text-cyan-200">+ ADD STOP</button></div><div id="route-edit-stops" class="space-y-2"></div></div><label class="block text-[10px] font-orbitron text-slate-400">TO<input id="route-edit-to" type="text" autocomplete="off" class="drivelog-uppercase mt-1 w-full rounded-xl border border-[#24405d] bg-[#06101c] px-3 py-3 text-sm text-slate-100 outline-none focus:border-amber-400"></label></div><div class="grid grid-cols-2 gap-3 pt-1"><button type="button" id="route-edit-cancel" class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 font-orbitron text-xs font-bold text-slate-200">CANCEL</button><button type="button" id="route-edit-save" class="rounded-xl bg-amber-400 px-4 py-3 font-orbitron text-xs font-bold text-slate-950">SAVE ROUTE</button></div></div></div>';
+          document.body.appendChild(modal);
+          const stopBox=modal.querySelector('#route-edit-stops');
+          const renderStops=values=>{
+            stopBox.innerHTML='';
+            values.forEach((value,index)=>{
+              const row=document.createElement('div');row.className='flex gap-2';
+              const input=document.createElement('input');input.type='text';input.autocomplete='off';input.value=String(value||'').toUpperCase();input.placeholder='VIA STOP '+(index+1);input.className='drivelog-uppercase min-w-0 flex-1 rounded-xl border border-[#24405d] bg-[#06101c] px-3 py-3 text-sm text-slate-100 outline-none focus:border-cyan-400';
+              input.addEventListener('input',()=>{input.value=input.value.toLocaleUpperCase();});
+              const remove=document.createElement('button');remove.type='button';remove.textContent='REMOVE';remove.className='rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 text-[9px] font-orbitron font-bold text-rose-300';
+              remove.addEventListener('click',()=>{const next=readStops();next.splice(index,1);renderStops(next);});
+              row.append(input,remove);stopBox.appendChild(row);
+            });
+          };
+          const readStops=()=>[...stopBox.querySelectorAll('input')].map(x=>x.value.trim().toLocaleUpperCase()).filter(Boolean);
+          modal._renderStops=renderStops;modal._readStops=readStops;
+          modal.querySelector('#route-edit-add').addEventListener('click',()=>{const next=readStops();next.push('');renderStops(next);const inputs=stopBox.querySelectorAll('input');if(inputs.length)inputs[inputs.length-1].focus();});
+          modal.querySelector('#route-edit-cancel').addEventListener('click',()=>closeRouteEditor(null));
+          modal.querySelector('#route-edit-save').addEventListener('click',()=>closeRouteEditor({from:modal.querySelector('#route-edit-from').value.trim().toLocaleUpperCase(),to:modal.querySelector('#route-edit-to').value.trim().toLocaleUpperCase(),stops:readStops()}));
+          modal.addEventListener('click',e=>{if(e.target===modal)closeRouteEditor(null);});
+        }
+        modal.querySelector('#route-edit-title').textContent=title||'EDIT ROUTE';
+        modal.querySelector('#route-edit-from').value=String(route.from||'').toLocaleUpperCase();
+        modal.querySelector('#route-edit-to').value=String(route.to||'').toLocaleUpperCase();
+        modal._renderStops(Array.isArray(route.stops)?route.stops:[]);
+        modal.classList.remove('hidden');
+      });
+    }
+    function closeRouteEditor(value) {
+      const modal=document.getElementById('route-edit-modal');if(modal)modal.classList.add('hidden');
+      if(routeEditorResolver){const resolve=routeEditorResolver;routeEditorResolver=null;resolve(value);}
+    }
+
     let journeyReviewResolver=null;
     function showJourneyReview(title,message,saveLabel) {
       return new Promise(resolve=>{
@@ -1504,24 +1558,25 @@
       }
       const draft=cloudActiveJourney;
       if(!draft){alertCustom('There is no active trip to update.');return;}
-      listenForJourneySpeech(spoken=>{
+      listenForJourneySpeech(async spoken=>{
         const p=parseVoiceRoute(spoken);
         if(!p.from&&!p.to&&!p.stops.length){alertCustom('Please say a route, for example: From KBT to Chennai via Kuthambakkam and Egattur.');return;}
         const priorStops=Array.isArray(draft.stops)?draft.stops:[],mergedStops=priorStops.slice();
-        p.stops.forEach(stop=>{const clean=stop.trim();if(clean&&!mergedStops.some(x=>String(x).toLowerCase()===clean.toLowerCase()))mergedStops.push(clean);});
-        const updated={...draft,startPlace:p.from?p.from.toUpperCase():draft.startPlace,destination:p.to?p.to.toUpperCase():draft.destination,stops:mergedStops};
+        p.stops.forEach(stop=>{const clean=String(stop||'').trim().toLocaleUpperCase();if(clean&&!mergedStops.some(x=>String(x).toLocaleUpperCase()===clean))mergedStops.push(clean);});
+        const initial={from:p.from?p.from.toLocaleUpperCase():draft.startPlace||'',to:p.to?p.to.toLocaleUpperCase():draft.destination||'',stops:mergedStops};
+        const status=document.getElementById('voice-journey-status');if(status)status.textContent='ROUTE READY FOR EDITING · CHECK EACH TOWN NAME BEFORE SAVING.';
+        const edited=await showRouteEditor('EDIT RECOGNISED TOWN NAMES',initial);
+        if(!edited)return;
+        const updated={...draft,startPlace:edited.from,destination:edited.to,stops:edited.stops,tripName:String(draft.tripName||'').toLocaleUpperCase()};
         document.getElementById('j-start').value=updated.startPlace||'';
         document.getElementById('j-dest').value=updated.destination||'';
-        calcStops=Array.isArray(updated.stops)?updated.stops:[];
-        const summary=(p.kind==='visited'?'NEW VISITED STOPS':'NEW ROUTE DETAILS')+'\n'+(p.from?'FROM: '+p.from+'\n':'')+(p.to?'TO: '+p.to+'\n':'')+'ADDED STOPS: '+(p.stops.length?p.stops.join(', '):'None')+'\n\nALL RECORDED VIA STOPS: '+(mergedStops.length?mergedStops.join(' → '):'None yet');
-        const status=document.getElementById('voice-journey-status');if(status)status.textContent='ROUTE READY · '+(draft.tripName||'Selected journey')+' · Review only the newly spoken route below.';
-        showJourneyReview('CONFIRM ROUTE UPDATE',summary,'SAVE ROUTE').then(confirmed=>{
-          if(!confirmed)return;
-          fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_update',payload:updated})})
-            .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
-            .then(data=>{const saved=Array.isArray(data.activeJourneys)?data.activeJourneys.find(t=>String(t.id)===String(updated.id)):data.activeJourney;if(data.status!=='success'||!saved)throw new Error('Cloud update not confirmed');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[saved];localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));restoreActiveJourney(saved);alertCustom('Selected unclosed trip route updated.');})
-            .catch(err=>{console.error(err);alertCustom('Could not confirm route update in Google Sheets.');});
-        });
+        document.getElementById('j-name').value=updated.tripName||'';
+        calcStops=updated.stops.slice();renderStopInputs();
+        if(!sheetsWebhookUrl){alertCustom('Connect Google Sheets before saving route changes.');return;}
+        fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_update',payload:updated})})
+          .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
+          .then(data=>{const saved=Array.isArray(data.activeJourneys)?data.activeJourneys.find(t=>String(t.id)===String(updated.id)):data.activeJourney;if(data.status!=='success'||!saved)throw new Error('Cloud update not confirmed');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[saved];localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));restoreActiveJourney(saved);alertCustom('Edited route saved to Google Sheets.');})
+          .catch(err=>{console.error(err);alertCustom('Could not confirm route update in Google Sheets.');});
       });
     }
 
@@ -1541,7 +1596,7 @@
         const startOdo=Number(draft.startOdo)||0;
         if(endOdo<=startOdo){alertCustom('Ending odometer must be greater than the starting reading. Please check it.');return;}
         const distance=Number((endOdo-startOdo).toFixed(1));
-        const finalDraft={...draft,vehicle:spokenVehicle?chooseVehicleFromSpeech(spokenVehicle):draft.vehicle,startPlace:routeUpdate.from?routeUpdate.from.toUpperCase():draft.startPlace,destination:routeUpdate.to?routeUpdate.to.toUpperCase():draft.destination,stops:routeUpdate.stops.length?routeUpdate.stops:draft.stops};
+        let finalDraft={...draft,vehicle:spokenVehicle?chooseVehicleFromSpeech(spokenVehicle):draft.vehicle,startPlace:routeUpdate.from?routeUpdate.from.toLocaleUpperCase():draft.startPlace,destination:routeUpdate.to?routeUpdate.to.toLocaleUpperCase():draft.destination,stops:routeUpdate.stops.length?routeUpdate.stops.map(x=>String(x).toLocaleUpperCase()):draft.stops};
         document.getElementById('j-vehicle').value=chooseVehicleFromSpeech(finalDraft.vehicle)||document.getElementById('j-vehicle').value;
         document.getElementById('j-start').value=finalDraft.startPlace||'';
         document.getElementById('j-dest').value=finalDraft.destination||'';
@@ -1551,7 +1606,11 @@
         updateJourneyDistancePreview();
         const summary='Trip: '+finalDraft.tripName+'\\nVehicle: '+finalDraft.vehicle+'\\nRoute: '+(finalDraft.startPlace||'Not given')+' → '+(finalDraft.stops||[]).join(' → ')+' → '+(finalDraft.destination||'Not given')+'\\nStart: '+startOdo.toLocaleString('en-IN')+' km\\nEnd: '+endOdo.toLocaleString('en-IN')+' km\\nDistance: '+distance+' km';
         const status=document.getElementById('voice-journey-status');if(status)status.textContent='PLEASE REVIEW COMPLETED TRIP BEFORE SAVING · '+summary.replace(/\\n/g,' · ');
-        showJourneyReview('REVIEW COMPLETED JOURNEY',summary,'SAVE JOURNEY').then(confirmed=>{
+        showRouteEditor('CHECK ROUTE BEFORE SAVING', {from:finalDraft.startPlace||'',to:finalDraft.destination||'',stops:finalDraft.stops||[]}).then(edited=>{
+          if(!edited)return;
+          finalDraft={...finalDraft,startPlace:edited.from,destination:edited.to,stops:edited.stops};
+          const editedSummary='TRIP: '+String(finalDraft.tripName||'').toLocaleUpperCase()+'\\nROUTE: '+(finalDraft.startPlace||'NOT GIVEN')+' → '+finalDraft.stops.join(' → ')+' → '+(finalDraft.destination||'NOT GIVEN')+'\\nSTART: '+startOdo.toLocaleString('en-IN')+' KM\\nEND: '+endOdo.toLocaleString('en-IN')+' KM\\nDISTANCE: '+distance+' KM';
+          showJourneyReview('CONFIRM COMPLETED JOURNEY',editedSummary,'SAVE JOURNEY').then(confirmed=>{
           if(!confirmed)return;
           draft.vehicle=finalDraft.vehicle;
         document.getElementById('j-date').value=draft.date;
@@ -1567,6 +1626,7 @@
         updateJourneyDistancePreview();
           const form=document.querySelector('form[onsubmit="handleJourneySubmit(event)"]');
           if(form)form.requestSubmit();
+          });
         });
       });
     }
@@ -1610,14 +1670,14 @@
           : (document.getElementById('j-name').value.trim() || 'Untitled Trip'),
         startPlace: calc.localDrive ? 'KADAMBATHUR' : document.getElementById('j-start').value.toUpperCase(),
         destination: calc.localDrive ? '' : document.getElementById('j-dest').value.toUpperCase(),
-        stops: [...calcStops],
+        stops: calcStops.map(x=>String(x||'').trim().toLocaleUpperCase()).filter(Boolean),
         distance: Number(calc.distance.toFixed(1)),
         startOdo: document.getElementById('j-start-odo').value,
         endOdo: document.getElementById('j-end-odo').value,
         roundTrip: !!calc.roundTrip,
         localDrive: !!calc.localDrive,
         notes: '',
-        via: [...calcStops]
+        via: calcStops.map(x=>String(x||'').trim().toLocaleUpperCase()).filter(Boolean)
       };
       journeys.unshift(newJ);
       localStorage.setItem('akash_journeys', JSON.stringify(journeys));
