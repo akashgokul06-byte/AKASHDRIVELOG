@@ -3087,14 +3087,9 @@
     }
     function fetchSheetsJsonp(url) {
       return new Promise((resolve, reject) => {
-        // Google Apps Script accepts the verified letters-only callback format.
-        // Convert timestamp and random digits to letters so the callback name
-        // contains alphabetic characters only, while remaining unique per request.
-        const lettersOnly = value => value.replace(/[0-9]/g, digit =>
-          String.fromCharCode(97 + Number(digit)));
-        const callbackName = 'driveLogCallback' +
-          lettersOnly(Date.now().toString(36)) +
-          lettersOnly(Math.random().toString(36).slice(2, 10));
+        // Use the exact callback name verified to work against this deployment.
+        // Cloud Sync is serialized by its caller, so a stable callback is safe here.
+        const callbackName = 'driveLogCallbackTest';
         const script = document.createElement('script');
         let completed = false;
         let timeoutId;
