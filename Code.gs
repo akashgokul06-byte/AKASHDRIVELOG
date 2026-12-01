@@ -202,6 +202,7 @@ function doGet(e) {
         }
         fuel.push({
           id: Date.now() - (i * 1000),
+          rowIndex: i + 2,
           date: String(dVal || ""),
           vehicle: String(row[1] || ""),
           liters: Number(row[2]) || 0,
@@ -214,9 +215,10 @@ function doGet(e) {
 
     // 3. Read Maintenance Logs
     var maint = [];
-    var mSheet = getOrCreateSheet(ss, "Maintenance_Logs", ["Date", "Vehicle", "Service", "Cost (INR)", "Odometer", "Notes", "Logged At"]);
+    var mSheet = getOrCreateSheet(ss, "Maintenance_Logs", ["Date", "Vehicle", "Service", "Cost (INR)", "Odometer", "Notes", "Logged At", "Service Interval (KM)"]);
+    if (mSheet.getLastColumn() < 8) mSheet.getRange(1, 8).setValue("Service Interval (KM)");
     if (mSheet.getLastRow() > 1) {
-      var mData = mSheet.getRange(2, 1, mSheet.getLastRow() - 1, mSheet.getLastColumn()).getValues();
+      var mData = mSheet.getRange(2, 1, mSheet.getLastRow() - 1, 8).getValues();
       for (var i = 0; i < mData.length; i++) {
         var row = mData[i];
         var dVal = row[0];
@@ -225,12 +227,14 @@ function doGet(e) {
         }
         maint.push({
           id: Date.now() - (i * 1000),
+          rowIndex: i + 2,
           date: String(dVal || ""),
           vehicle: String(row[1] || ""),
           service: String(row[2] || ""),
           cost: Number(row[3]) || 0,
           odo: row[4] !== "" ? String(row[4]) : "",
-          notes: String(row[5] || "")
+          notes: String(row[5] || ""),
+          interval: Number(row[7]) || 0
         });
       }
     }
@@ -601,9 +605,18 @@ function doPost(e) {
       ]);
     }
     else if (type === "maintenance") {
-      var s = getOrCreateSheet(ss, "Maintenance_Logs", ["Date", "Vehicle", "Service", "Cost (INR)", "Odometer", "Notes", "Logged At"]);
-      s.appendRow([p.date||"", p.vehicle||"Car Mode", p.service||"", Number(p.cost)||0, p.odo||"", p.notes||"", time]);
+      var s = getOrCreateSheet(ss, "Maintenance_Logs", ["Date", "Vehicle", "Service", "Cost (INR)", "Odometer", "Notes", "Logged At", "Service Interval (KM)"]);
+      if (s.getLastColumn() < 8) s.getRange(1, 8).setValue("Service Interval (KM)");
+      s.appendRow([p.date||"", p.vehicle||"Car Mode", p.service||"", Number(p.cost)||0, p.odo||"", p.notes||"", time, Number(p.interval)||0]);
     } 
+    else if (type === "delete_fuel") {
+      var fs = ss.getSheetByName("Fuel_Logs");
+      if (fs && fs.getLastRow() > 1 && Number(p.rowIndex) >= 2 && Number(p.rowIndex) <= fs.getLastRow()) fs.deleteRow(Number(p.rowIndex));
+    }
+    else if (type === "delete_maintenance") {
+      var ms = ss.getSheetByName("Maintenance_Logs");
+      if (ms && ms.getLastRow() > 1 && Number(p.rowIndex) >= 2 && Number(p.rowIndex) <= ms.getLastRow()) ms.deleteRow(Number(p.rowIndex));
+    }
     else if (type === "edit_vehicle") {
       var fleetSheet = getOrCreateSheet(ss, "Vehicles", ["ID", "Name", "Category", "Sublabel", "Service Interval", "Created At", "Aliases"]);
       var vehicle = p.vehicle || {};
