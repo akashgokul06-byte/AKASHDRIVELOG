@@ -3406,6 +3406,10 @@
     trigger.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();if(!pop.hidden){pop.hidden=true;openPicker=null;}else show();});
     display.addEventListener('click',function(){if(pop.hidden)show();});
     pop.addEventListener('click',function(e){
+      // Calendar-internal actions (especially month navigation) must never
+      // bubble into page-level/outside-click handlers that dismiss the picker.
+      e.preventDefault();
+      e.stopPropagation();
       const step=e.target.closest('[data-step]');
       if(step){view.setMonth(view.getMonth()+Number(step.dataset.step));render();return;}
       const day=e.target.closest('[data-date]');
@@ -3427,7 +3431,11 @@
     const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)scan(node);})));
     observer.observe(document.body,{childList:true,subtree:true});
     document.addEventListener('click',function(e){
-      if(openPicker&&!e.target.closest('.drivelog-date-wrap'))closeAll(null);
+      if(!openPicker)return;
+      const activeWrap=openPicker.closest('.drivelog-date-wrap');
+      const path=typeof e.composedPath==='function'?e.composedPath():[];
+      const inside=activeWrap&&(activeWrap.contains(e.target)||path.includes(activeWrap));
+      if(!inside)closeAll(null);
     });
     document.addEventListener('keydown',function(e){if(e.key==='Escape'&&openPicker)closeAll(null);});
   }
