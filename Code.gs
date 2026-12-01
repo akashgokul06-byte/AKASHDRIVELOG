@@ -436,6 +436,23 @@ function deleteExpiredOdometerPhotos() {
   });
 }
 
+// Update a renamed fleet vehicle in all sheets that store a vehicle name.
+function updateVehicleNameInLogSheet_(ss, sheetName, vehicleColumn, oldName, newName) {
+  var sh = ss.getSheetByName(sheetName);
+  if (!sh || sh.getLastRow() < 2) return;
+  var range = sh.getRange(2, vehicleColumn, sh.getLastRow() - 1, 1);
+  var values = range.getValues();
+  var oldKey = String(oldName || "").trim().replace(/\\s+/g, " ").toUpperCase();
+  var changed = false;
+  values.forEach(function(row) {
+    if (String(row[0] || "").trim().replace(/\\s+/g, " ").toUpperCase() === oldKey) {
+      row[0] = newName;
+      changed = true;
+    }
+  });
+  if (changed) range.setValues(values);
+}
+
 // POST: Saves or syncs features and explicitly updates App_Metadata rows
 // Normalize user-entered text at the database boundary as well as in the frontend.
 function driveLogUpper_(value) {
@@ -550,6 +567,25 @@ function doPost(e) {
       var s = getOrCreateSheet(ss, "Maintenance_Logs", ["Date", "Vehicle", "Service", "Cost (INR)", "Odometer", "Notes", "Logged At"]);
       s.appendRow([p.date||"", p.vehicle||"Car Mode", p.service||"", Number(p.cost)||0, p.odo||"", p.notes||"", time]);
     } 
+    else if (type === "edit_vehicle") {
+      var fleetSheet = getOrCreateSheet(ss, "Vehicles", ["ID", "Name", "Category", "Sublabel", "Service Interval", "Created At"]);
+      var vehicle = p.vehicle || {};
+      var oldName = String(p.oldName || "").trim();
+      var newName = driveLogUpper_(vehicle.name);
+      if (!vehicle.id || !newName) throw new Error("Vehicle ID and name are required to edit a fleet vehicle.");
+      var fleetRows = fleetSheet.getLastRow() > 1 ? fleetSheet.getRange(2, 1, fleetSheet.getLastRow() - 1, 6).getValues() : [];
+      var fleetIndex = fleetRows.findIndex(function(row) { return String(row[0]) === String(vehicle.id); });
+      if (fleetIndex < 0) throw new Error("Fleet vehicle not found in the Vehicles sheet.");
+      var fleetRow = fleetIndex + 2;
+      fleetSheet.getRange(fleetRow, 2, 1, 4).setValues([[newName, vehicle.category || "car", driveLogUpper_(vehicle.sublabel), Number(vehicle.interval) || 5000]]);
+      if (oldName && oldName.toUpperCase() !== newName.toUpperCase()) {
+        updateVehicleNameInLogSheet_(ss, "Journeys", 2, oldName, newName);
+        updateVehicleNameInLogSheet_(ss, "Fuel_Logs", 2, oldName, newName);
+        updateVehicleNameInLogSheet_(ss, "Maintenance_Logs", 2, oldName, newName);
+        updateVehicleNameInLogSheet_(ss, "Mileage_Calculations", 2, oldName, newName);
+        updateVehicleNameInLogSheet_(ss, "Active_Journeys", 3, oldName, newName);
+      }
+    }
     else if (type === "new_vehicle" || type === "sync_fleet") {
       var s = getOrCreateSheet(ss, "Vehicles", ["ID", "Name", "Category", "Sublabel", "Service Interval", "Created At"]);
       if (type === "new_vehicle") {
