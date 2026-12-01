@@ -563,7 +563,7 @@ function doPost(e) {
           var editRoundTrip = isRoundTripValue_(p.roundTrip);
           var editDistance = editLocalDrive ? editLocalBase * (editRoundTrip ? 2 : 1) : (Number(p.distance)||0);
           var editLocalName = editLocalBase === 0.25 ? "KBT QUICK HOP" : (editLocalBase === 0.5 ? "KBT LOCAL LOOP" : (editName === "KBT LOCAL LOOP" ? "KBT LOCAL LOOP" : "KBT DRIVE"));
-          s.getRange(targetRow, 1, 1, 12).setValues([[p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), editLocalDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), editLocalDrive ? "" : driveLogUpper_(p.destination), editLocalDrive ? editLocalName : driveLogUpper_(p.tripName), editLocalDrive ? "" : (p.startOdo!==""?p.startOdo:""), editLocalDrive ? "" : (p.endOdo!==""?p.endOdo:""), editDistance, driveLogUpper_(p.notes), time+" (Edited)", editRoundTrip ? "TRUE" : "FALSE", editLocalDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]);
+          s.getRange(targetRow, 1, 1, 12).setValues([[p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), editLocalDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), editLocalDrive ? "" : driveLogUpper_(p.destination), editLocalDrive ? editLocalName : driveLogUpper_(p.tripName), editLocalDrive ? "" : (p.startOdo!==""?p.startOdo:""), editLocalDrive ? "" : (p.endOdo!==""?p.endOdo:""), editDistance, driveLogUpper_(p.notes), time+" (Edited)", editRoundTrip ? "TRUE" : "FALSE", editLocalDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]]);
         }
       }
     }
