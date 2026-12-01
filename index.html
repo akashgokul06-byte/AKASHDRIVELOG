@@ -639,11 +639,13 @@
             <div class="rounded-xl border border-[#17334a] bg-[#06101c] p-3"><div id="most-driven-result-label" class="text-[10px] font-orbitron text-slate-400">MOST DRIVEN DAY · ALL DATA</div><div id="most-driven-result-period" class="font-orbitron text-lg font-black text-amber-300 mt-2">—</div></div>
             <div class="rounded-xl border border-[#17334a] bg-[#06101c] p-3"><div class="text-[10px] font-orbitron text-slate-400">DISTANCE</div><div id="most-driven-result-km" class="font-orbitron text-lg font-black text-cyan-300 mt-2">0.00 KM</div></div>
             <div class="rounded-xl border border-[#17334a] bg-[#06101c] p-3"><div class="text-[10px] font-orbitron text-slate-400">TRIPS IN PERIOD</div><div id="most-driven-result-trips" class="font-orbitron text-lg font-black text-emerald-300 mt-2">0</div></div>
+            <div class="rounded-xl border border-[#17334a] bg-[#06101c] p-3"><div class="text-[10px] font-orbitron text-slate-400">TOP FLEET IN PERIOD</div><div id="most-driven-result-fleet" class="font-orbitron text-lg font-black text-rose-300 mt-2">—</div></div>
           </div>
-          <div id="most-driven-year-day-panel" class="hidden mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div id="most-driven-year-day-panel" class="hidden mt-3 grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div class="rounded-xl border border-amber-500/20 bg-[#06101c] p-3"><div class="text-[10px] font-orbitron text-slate-400">MOST DRIVEN DATE IN SELECTED YEAR</div><div id="most-driven-year-day-date" class="font-orbitron text-lg font-black text-amber-300 mt-2">—</div></div>
             <div class="rounded-xl border border-[#17334a] bg-[#06101c] p-3"><div class="text-[10px] font-orbitron text-slate-400">DISTANCE ON THAT DATE</div><div id="most-driven-year-day-km" class="font-orbitron text-lg font-black text-cyan-300 mt-2">0.00 KM</div></div>
             <div class="rounded-xl border border-[#17334a] bg-[#06101c] p-3"><div class="text-[10px] font-orbitron text-slate-400">TRIPS ON THAT DATE</div><div id="most-driven-year-day-trips" class="font-orbitron text-lg font-black text-emerald-300 mt-2">0</div></div>
+            <div class="rounded-xl border border-[#17334a] bg-[#06101c] p-3"><div class="text-[10px] font-orbitron text-slate-400">TOP FLEET ON THAT DATE</div><div id="most-driven-year-day-fleet" class="font-orbitron text-lg font-black text-rose-300 mt-2">—</div></div>
           </div>
           <p id="most-driven-result-note" class="text-[10px] text-slate-500 mt-3">No date filters: finds the highest-distance day across all recorded journeys.</p>
         </section>
@@ -1339,6 +1341,20 @@
       });
       const entries=Object.entries(groups).sort((a,b)=>b[1].km-a[1].km||b[1].trips-a[1].trips||a[0].localeCompare(b[0]));
       const best=entries[0]||null;
+      const topFleetForPeriod=(periodKey,periodMode)=>{
+        const totals={};
+        filtered.forEach(j=>{
+          const p=getJourneyDateParts(j.date);
+          const key=periodMode==='month'?p.year+'-'+p.month:p.iso;
+          if(key!==periodKey)return;
+          const matched=getFleetVehicleForJourney(j.vehicle);
+          const name=matched?matched.name:(j.vehicle||'OTHER / UNASSIGNED');
+          if(!totals[name])totals[name]={km:0,trips:0};
+          totals[name].km+=journeyDistanceKm(j);totals[name].trips++;
+        });
+        const top=Object.entries(totals).sort((a,b)=>b[1].km-a[1].km||b[1].trips-a[1].trips||a[0].localeCompare(b[0]))[0];
+        return top?top[0]+' · '+top[1].km.toFixed(2)+' KM':'NO DATA';
+      };
       const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
       const dayPanel=document.getElementById('most-driven-year-day-panel');
       if(dayPanel)dayPanel.classList.toggle('hidden',!yearOnly);
@@ -1350,7 +1366,9 @@
         set('most-driven-result-period',display);
         set('most-driven-result-km',best[1].km.toFixed(2)+' KM');
         set('most-driven-result-trips',String(best[1].trips));
+        set('most-driven-result-fleet',topFleetForPeriod(best[0],mode));
       }
+      if(!best)set('most-driven-result-fleet','NO DATA');
       if(yearOnly){
         const dayGroups={};
         filtered.forEach(j=>{
@@ -1364,8 +1382,9 @@
           set('most-driven-year-day-date',new Date(Number(parts[0]),Number(parts[1])-1,Number(parts[2])).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}));
           set('most-driven-year-day-km',topDay[1].km.toFixed(2)+' KM');
           set('most-driven-year-day-trips',String(topDay[1].trips));
+          set('most-driven-year-day-fleet',topFleetForPeriod(topDay[0],'day'));
         }else{
-          set('most-driven-year-day-date','NO DATA');set('most-driven-year-day-km','0.00 KM');set('most-driven-year-day-trips','0');
+          set('most-driven-year-day-date','NO DATA');set('most-driven-year-day-km','0.00 KM');set('most-driven-year-day-trips','0');set('most-driven-year-day-fleet','NO DATA');
         }
       }
       set('most-driven-result-note',note+' '+(selectedFleet?selectedFleet.name:'All vehicles')+' · '+(type==='all'?'All trip types':type.toUpperCase())+'.');
