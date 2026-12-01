@@ -943,6 +943,18 @@
     function normalizeVehicleName(value) {
       return String(value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase();
     }
+    // Stable fleet identity: retain previous names as aliases so old journeys
+    // remain attached to the same vehicle after any future rename.
+    function vehicleMatchesJourney(vehicle, journeyVehicleName) {
+      if (!vehicle) return false;
+      const key = normalizeVehicleName(journeyVehicleName);
+      if (!key) return false;
+      if (key === normalizeVehicleName(vehicle.name)) return true;
+      return Array.isArray(vehicle.aliases) && vehicle.aliases.some(alias => normalizeVehicleName(alias) === key);
+    }
+    function getFleetVehicleForJourney(journeyVehicleName) {
+      return vehicles.find(vehicle => vehicleMatchesJourney(vehicle, journeyVehicleName)) || null;
+    }
     function getJourneyDateParts(value) {
       if (value instanceof Date && !isNaN(value.getTime())) {
         return { year: String(value.getFullYear()), month: String(value.getMonth() + 1).padStart(2, '0'), day: String(value.getDate()).padStart(2, '0'), iso: [value.getFullYear(), String(value.getMonth()+1).padStart(2,'0'), String(value.getDate()).padStart(2,'0')].join('-') };
@@ -975,7 +987,7 @@
       `;
 
       vehicles.forEach(v => {
-        const vKm = journeys.filter(j => normalizeVehicleName(j.vehicle) === normalizeVehicleName(v.name)).reduce((sum, j) => sum + journeyDistanceKm(j), 0);
+        const vKm = journeys.filter(j => vehicleMatchesJourney(v, j.vehicle)).reduce((sum, j) => sum + journeyDistanceKm(j), 0);
         cardsHtml += `
           <div class="bg-[#091524] border border-[#132840] p-3 rounded-xl"><div class="text-cyan-400 text-sm mb-1"><i class="fa-solid ${v.icon}"></i></div><div class="text-[10px] uppercase font-rajdhani text-slate-400">${v.name} KM</div><div class="font-orbitron text-base font-black text-slate-100">${vKm.toFixed(1)}</div></div>
         `;
@@ -1007,9 +1019,8 @@
       if(!ctxDist || !ctxMonthly) return;
 
       const vehicleNames = vehicles.map(v => v.name);
-      const vehicleKm = vehicles.map(v => journeys.filter(j => normalizeVehicleName(j.vehicle) === normalizeVehicleName(v.name)).reduce((sum, j) => sum + journeyDistanceKm(j), 0));
-      const fleetKeys = new Set(vehicles.map(v => normalizeVehicleName(v.name)));
-      const unassignedKm = journeys.filter(j => !fleetKeys.has(normalizeVehicleName(j.vehicle))).reduce((sum, j) => sum + journeyDistanceKm(j), 0);
+      const vehicleKm = vehicles.map(v => journeys.filter(j => vehicleMatchesJourney(v, j.vehicle)).reduce((sum, j) => sum + journeyDistanceKm(j), 0));
+      const unassignedKm = journeys.filter(j => !getFleetVehicleForJourney(j.vehicle)).reduce((sum, j) => sum + journeyDistanceKm(j), 0);
       if (unassignedKm > 0) { vehicleNames.push('Other / Unassigned'); vehicleKm.push(unassignedKm); }
 
       if(chartDistInstance) chartDistInstance.destroy();
@@ -1369,9 +1380,12 @@
         const index = vehicles.findIndex(v => String(v.id) === String(editId));
         if (index < 0) return alertCustom('Fleet vehicle not found.');
         const oldVehicle = { ...vehicles[index] };
-        const updatedVehicle = { ...oldVehicle, name, category: cat, sublabel: sub, icon, interval };
-        vehicles[index] = updatedVehicle;
         const oldName = oldVehicle.name;
+        const aliases = Array.isArray(oldVehicle.aliases) ? oldVehicle.aliases.slice() : [];
+        if (oldName && normalizeVehicleName(oldName) !== normalizeVehicleName(name) &&
+            !aliases.some(alias => normalizeVehicleName(alias) === normalizeVehicleName(oldName))) aliases.push(oldName);
+        const updatedVehicle = { ...oldVehicle, name, aliases, category: cat, sublabel: sub, icon, interval };
+        vehicles[index] = updatedVehicle;
         const replaceVehicleName = rows => rows.forEach(row => {
           if (String(row.vehicle || '').trim().toLocaleUpperCase() === String(oldName).trim().toLocaleUpperCase()) row.vehicle = name;
         });
@@ -1395,7 +1409,7 @@
         initApp();
         alertCustom(`Fleet vehicle updated: ${name}. Existing records will use the updated name after cloud sync.`);
       } else {
-        const newVeh = { id: name.toLowerCase().replace(/\s+/g, '_'), name, category: cat, sublabel: sub, icon, interval };
+        const newVeh = { id: name.toLowerCase().replace(/\s+/g, '_'), name, aliases: [], category: cat, sublabel: sub, icon, interval };
         vehicles.push(newVeh);
         localStorage.setItem('akash_vehicles', JSON.stringify(vehicles));
         syncToSheets('new_vehicle', newVeh);
@@ -2270,7 +2284,8 @@
       const filtered=journeys
         .filter(j=>{
           const parts=getJourneyDateParts(j.date);
-          const vehicleMatches=fv==='all'||normalizeVehicleName(j.vehicle)===normalizeVehicleName(fv);
+          const selectedFleetVehicle = fv === 'all' ? null : (vehicles.find(v => normalizeVehicleName(v.name) === normalizeVehicleName(fv)) || null);
+          const vehicleMatches=fv==='all'||(selectedFleetVehicle ? vehicleMatchesJourney(selectedFleetVehicle, j.vehicle) : normalizeVehicleName(j.vehicle)===normalizeVehicleName(fv));
           const yearMatches=fy==='all'||parts.year===fy;
           const monthMatches=fm==='all'||parts.month===fm;
           const dateMatches=!fd||parts.iso===fd;
