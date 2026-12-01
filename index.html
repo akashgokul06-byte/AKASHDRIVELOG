@@ -144,6 +144,50 @@
     .draggable-card { cursor: grab; transition: transform 0.15s ease; }
     .draggable-card:active { cursor: grabbing; }
     #map, #dashboard-map, #calc-map { height: 320px; width: 100%; border-radius: 1rem; z-index: 10; }
+
+    /* Final mobile splash viewport correction */
+    html:has(body.splash-lock), html:has(body.splash-lock) body {
+      width: 100% !important;
+      height: 100% !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: hidden !important;
+      background: #030712 !important;
+    }
+    body.splash-lock {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      height: 100dvh !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      overflow: hidden !important;
+    }
+    body.splash-lock #hero-section {
+      position: fixed !important;
+      top: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      left: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      height: 100dvh !important;
+      min-height: 0 !important;
+      max-height: none !important;
+      margin: 0 !important;
+      padding: clamp(12px, 2.5vh, 24px) !important;
+      border: 0 !important;
+      box-sizing: border-box !important;
+      overflow: hidden !important;
+    }
+    @media (max-width: 640px) {
+      body.splash-lock #hero-section {
+        background-size: 108% 108% !important;
+        background-position: center center !important;
+      }
+    }
   </style>
 </head>
 
