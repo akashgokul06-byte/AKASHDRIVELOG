@@ -964,7 +964,13 @@
     vaultDocs = vaultDocs.map((d, i) => ({ ...d, id: d.id || `doc_${i}_${Date.now()}` }));
     generalDocs = generalDocs.map((d, i) => ({ ...d, id: d.id || `gdoc_${i}_${Date.now()}` }));
     let reminderEmail = localStorage.getItem('akash_reminder_email') || 'akashgkbt@gmail.com';
-    const DEFAULT_SHEETS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbwQhFEXwzlXHm1qegPtzKki1Emi4BI_Rp8BM38rsf5Ujyik9JK-IN6g5If5d3wJgt6O/exec';
+    const DEFAULT_SHEETS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxZUkSB-A9AXK-AV0Q-7zBQ9xrZmvybautFPUXAWpM9aeUDKLA03dXn5uVRiZ19f40CAA/exec';
+    // One-time migration: replace the previously saved deployment URL on this device.
+    const SHEETS_URL_MIGRATION_KEY = 'akash_sheets_url_migration_20261201';
+    if (localStorage.getItem(SHEETS_URL_MIGRATION_KEY) !== 'done') {
+      localStorage.setItem('akash_sheets_url', DEFAULT_SHEETS_WEBHOOK_URL);
+      localStorage.setItem(SHEETS_URL_MIGRATION_KEY, 'done');
+    }
     let sheetsWebhookUrl = localStorage.getItem('akash_sheets_url') || DEFAULT_SHEETS_WEBHOOK_URL;
     // Always use the two repository wallpapers. Clear any older device-local
     // wallpaper overrides so every browser and PWA displays the same artwork.
