@@ -158,7 +158,7 @@ function doGet(e) {
     
     // 1. Read Journeys
     var journeys = [];
-    var jSheet = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
+    var jSheet = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops", "Journey ID"]);
     if (jSheet.getLastRow() > 1) {
       var jData = jSheet.getRange(2, 1, jSheet.getLastRow() - 1, jSheet.getLastColumn()).getValues();
       for (var i = 0; i < jData.length; i++) {
@@ -169,7 +169,7 @@ function doGet(e) {
             dateVal = Utilities.formatDate(dateVal, Session.getScriptTimeZone(), "yyyy-MM-dd");
           }
           journeys.push({
-            id: Date.now() - (i * 1000),
+            id: String(row[12] || (Date.now() - (i * 1000))),
             rowIndex: i + 2,
             date: String(dateVal || ""),
             vehicle: String(row[1] || "Car Mode"),
@@ -526,15 +526,15 @@ function doPost(e) {
       var rowOffset = rows.findIndex(function(r){return String(r[0]) === String(p.activeJourneyId||"");});
       if (rowOffset < 0) throw new Error("The selected unclosed trip could not be matched. Please sync and try again.");
       var stored = rows[rowOffset];
-      var j = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
-      j.appendRow([p.date||stored[1],driveLogUpper_(p.vehicle||stored[2]),driveLogUpper_(p.startPlace||stored[3]),driveLogUpper_(p.destination||stored[4]),driveLogUpper_(p.tripName||stored[5]),Number(p.startOdo)||Number(stored[6]),Number(p.endOdo)||0,Number(p.distance)||0,driveLogUpper_(p.notes),time,isRoundTripValue_(p.roundTrip) ? "TRUE" : "FALSE",driveLogUpperStops_(p.stops).join(" || ")]);
+      var j = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops", "Journey ID"]);
+      j.appendRow([p.date||stored[1],driveLogUpper_(p.vehicle||stored[2]),driveLogUpper_(p.startPlace||stored[3]),driveLogUpper_(p.destination||stored[4]),driveLogUpper_(p.tripName||stored[5]),Number(p.startOdo)||Number(stored[6]),Number(p.endOdo)||0,Number(p.distance)||0,driveLogUpper_(p.notes),time,isRoundTripValue_(p.roundTrip) ? "TRUE" : "FALSE",driveLogUpperStops_(p.stops).join(" || "),String(p.id||"")]);
       active.deleteRow(rowOffset+2);
     }
     else if (type === "odometer_photos") {
       saveOdometerPhotos_(p);
     }
     else if (type === "journey") {
-      var s = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
+      var s = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops", "Journey ID"]);
       var journeyNameInput = String(p.tripName || "").trim().toUpperCase();
       var localDrive = p.localDrive === true || String(p.localDrive).toLowerCase() === "true" || ["KBT DRIVE", "KBT QUICK HOP", "KBT LOCAL LOOP", "LOCAL TRIP", "LOCAL DRIVE"].indexOf(journeyNameInput) !== -1;
       var legacyLocalBase = journeyNameInput === "KBT QUICK HOP" ? 0.5 : (journeyNameInput === "KBT LOCAL LOOP" || journeyNameInput === "KBT DRIVE" || journeyNameInput === "LOCAL TRIP" || journeyNameInput === "LOCAL DRIVE" ? 1 : 1);
@@ -542,7 +542,12 @@ function doPost(e) {
       var localRoundTrip = localDrive && isRoundTripValue_(p.roundTrip);
       var journeyDistance = localDrive ? localBaseDistance * (localRoundTrip ? 2 : 1) : (Number(p.distance) || 0);
       var journeyName = localDrive ? (localBaseDistance === 0.25 ? "KBT QUICK HOP" : (localBaseDistance === 0.5 ? "KBT LOCAL LOOP" : (journeyNameInput === "KBT LOCAL LOOP" ? "KBT LOCAL LOOP" : "KBT DRIVE"))) : (p.tripName || "");
-      s.appendRow([p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), localDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), localDrive ? "" : driveLogUpper_(p.destination), driveLogUpper_(journeyName), localDrive ? "" : (p.startOdo!==""?p.startOdo:""), localDrive ? "" : (p.endOdo!==""?p.endOdo:""), journeyDistance, driveLogUpper_(p.notes), time, (localDrive ? localRoundTrip : isRoundTripValue_(p.roundTrip)) ? "TRUE" : "FALSE", localDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]);
+      var journeyId=String(p.id||"");
+      if(journeyId && s.getLastRow()>1 && s.getLastColumn()>=13) {
+        var knownIds=s.getRange(2,13,s.getLastRow()-1,1).getValues();
+        if(knownIds.some(function(r){return String(r[0])===journeyId;})) break;
+      }
+      s.appendRow([p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), localDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), localDrive ? "" : driveLogUpper_(p.destination), driveLogUpper_(journeyName), localDrive ? "" : (p.startOdo!==""?p.startOdo:""), localDrive ? "" : (p.endOdo!==""?p.endOdo:""), journeyDistance, driveLogUpper_(p.notes), time, (localDrive ? localRoundTrip : isRoundTripValue_(p.roundTrip)) ? "TRUE" : "FALSE", localDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || "),journeyId]);
     } 
     else if (type === "edit_journey") {
       var s = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
