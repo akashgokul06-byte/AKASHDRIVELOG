@@ -1339,6 +1339,8 @@
     function openEditVehicleModal(id) {
       const vehicle = vehicles.find(v => String(v.id) === String(id));
       if (!vehicle) return;
+      // Close the fleet list first so the edit form is the only active modal.
+      closeManageVehiclesModal();
       document.getElementById('vehicle-modal-title').innerText = 'Edit Fleet Vehicle';
       document.getElementById('v-id').value = vehicle.id;
       document.getElementById('v-name').value = vehicle.name || '';
