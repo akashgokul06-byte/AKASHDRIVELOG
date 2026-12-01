@@ -3138,6 +3138,12 @@
         .then(data => {
           if(data.status === 'success') {
             if(Array.isArray(data.journeys)) {
+              // Preserve device-only records before replacing local history with cloud history.
+              // This protects journeys created offline or whose upload previously failed.
+              const localBeforeCloud = (()=>{try{return JSON.parse(localStorage.getItem('akash_journeys')||'[]')}catch(e){return []}})();
+              if(Array.isArray(localBeforeCloud) && localBeforeCloud.length > data.journeys.length) {
+                localStorage.setItem('akash_journeys_precloud_recovery',JSON.stringify(localBeforeCloud));
+              }
               journeys = data.journeys.slice().sort(compareJourneysNewestFirst);
               localStorage.setItem('akash_journeys', JSON.stringify(journeys));
             }
