@@ -3088,21 +3088,47 @@
       localStorage.setItem(PENDING_JOURNEY_SYNC_KEY,JSON.stringify(q));
     }
     function fetchSheetsJsonp(url) {
-      return new Promise((resolve,reject)=>{
-        const callbackName='__driveLogSheets_'+Date.now()+'_'+Math.random().toString(36).slice(2);
-        const script=document.createElement('script');
-        const separator=url.indexOf('?')===-1?'?':'&';
-        let finished=false;
-        const cleanup=()=>{
-          if(finished)return; finished=true;
-          if(script.parentNode)script.parentNode.removeChild(script);
-          try{delete window[callbackName];}catch(e){window[callbackName]=undefined;}
-          clearTimeout(timer);
+      return new Promise((resolve, reject) => {
+        const callbackName = 'driveLogCallback_' + Date.now() + '_' +
+          Math.random().toString(36).slice(2, 10);
+        const script = document.createElement('script');
+        let completed = false;
+        let timeoutId;
+
+        function finish(error, data) {
+          if (completed) return;
+          completed = true;
+          clearTimeout(timeoutId);
+          script.onload = null;
+          script.onerror = null;
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[callbackName]; }
+          catch (e) { window[callbackName] = undefined; }
+          if (error) reject(error);
+          else resolve(data);
+        }
+
+        timeoutId = setTimeout(() => {
+          finish(new Error('Google Sheets JSONP request timed out after 30 seconds.'));
+        }, 30000);
+
+        window[callbackName] = function(data) {
+          if (!data || data.status !== 'success') {
+            finish(new Error((data && data.message) || 'Google Sheets returned an invalid response.'));
+            return;
+          }
+          finish(null, data);
         };
-        const timer=setTimeout(()=>{cleanup();reject(new Error('Google Sheets did not respond. Check Apps Script deployment access and URL.'));},20000);
-        window[callbackName]=(data)=>{cleanup();resolve(data);};
-        script.onerror=()=>{cleanup();reject(new Error('Could not load the Google Sheets response. Check Apps Script deployment access.'));};
-        script.src=url+separator+'callback='+encodeURIComponent(callbackName)+'&_='+Date.now();
+
+        script.onerror = function() {
+          finish(new Error('Google Sheets JSONP script could not be loaded. Check the deployed Web App URL and access.'));
+        };
+
+        const separator = url.indexOf('?') === -1 ? '?' : '&';
+        script.async = true;
+        script.src = url + separator +
+          'callback=' + encodeURIComponent(callbackName) +
+          '&_=' + Date.now();
         document.head.appendChild(script);
       });
     }
