@@ -3125,9 +3125,10 @@
 
         const separator = url.indexOf('?') === -1 ? '?' : '&';
         script.async = true;
+        // Do not append a cache-busting query parameter. This deployment
+        // returns 404 when the extra "_" parameter is present.
         script.src = url + separator +
-          'callback=' + encodeURIComponent(callbackName) +
-          '&_=' + Date.now();
+          'callback=' + encodeURIComponent(callbackName);
         document.head.appendChild(script);
       });
     }
