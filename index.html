@@ -1266,8 +1266,7 @@
       document.getElementById('j-start-odo').value = '';
       document.getElementById('j-end-odo').value = '';
       document.getElementById('j-round-trip').checked = false;
-      const localBox = document.getElementById('j-local-drive');
-      if (localBox) localBox.checked = false;
+      document.querySelectorAll('input[name="j-local-drive-option"]').forEach(el => { el.checked = false; });
       toggleLocalDrive();
       updateJourneyDistancePreview();
 
