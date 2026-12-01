@@ -89,6 +89,37 @@
       box-sizing: border-box !important;
       z-index: 1000;
     }
+    /* Dashboard scrolling: release the splash lock and use the document viewport. */
+    html:not(:has(body.splash-lock)) {
+      height: auto !important;
+      min-height: 100% !important;
+      overflow-x: clip !important;
+      overflow-y: auto !important;
+      scroll-behavior: auto;
+    }
+    body:not(.splash-lock) {
+      position: relative !important;
+      inset: auto !important;
+      width: 100% !important;
+      height: auto !important;
+      min-height: 100vh !important;
+      min-height: 100dvh !important;
+      max-height: none !important;
+      overflow-x: clip !important;
+      overflow-y: auto !important;
+      overscroll-behavior-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+    #dashboard-section {
+      position: relative;
+      min-height: 100vh;
+      min-height: 100dvh;
+      height: auto !important;
+      overflow: visible !important;
+      touch-action: pan-y;
+    }
+
     #hero-section {
       height: 100vh;
       height: 100dvh;
@@ -983,8 +1014,22 @@
 
       // Navigate first so the button always opens the dashboard even if an
       // optional dashboard widget (charts/maps) has a separate runtime error.
+      // Release the splash-screen scroll lock before showing the dashboard.
+      // The body must return to normal document flow for desktop and mobile scrolling.
+      document.body.classList.remove('splash-lock');
+      document.documentElement.classList.remove('splash-lock');
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.right = '';
+      document.body.style.bottom = '';
+      document.body.style.left = '';
+      document.body.style.height = '';
+      document.body.style.overflow = '';
+      document.documentElement.style.overflowY = 'auto';
+
       hero.classList.add('hidden');
       dashboard.classList.remove('hidden');
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 
       try {
         switchTab('dashboard');
@@ -1006,6 +1051,10 @@
     function goToHero() {
       document.getElementById('dashboard-section').classList.add('hidden');
       document.getElementById('hero-section').classList.remove('hidden');
+      // Reapply the no-scroll lock only while the splash screen is visible.
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      document.body.classList.add('splash-lock');
+      document.documentElement.style.overflow = 'hidden';
     }
 
     function switchTab(tabId) {
