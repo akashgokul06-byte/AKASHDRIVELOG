@@ -530,17 +530,23 @@ function doPost(e) {
     else if (type === "journey") {
       var s = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
       var localDrive = p.localDrive === true || String(p.localDrive).toLowerCase() === "true";
-      var journeyDistance = localDrive ? 1 : (Number(p.distance) || 0);
-      var journeyName = localDrive ? "KBT DRIVE" : (p.tripName || "");
-      s.appendRow([p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), localDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), localDrive ? "" : driveLogUpper_(p.destination), driveLogUpper_(journeyName), localDrive ? "" : (p.startOdo!==""?p.startOdo:""), localDrive ? "" : (p.endOdo!==""?p.endOdo:""), journeyDistance, driveLogUpper_(p.notes), time, localDrive ? "FALSE" : (isRoundTripValue_(p.roundTrip) ? "TRUE" : "FALSE"), localDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]);
+      var localBaseDistance = localDrive ? (Number(p.localDistance) === 0.5 ? 0.5 : 1) : 0;
+      var localRoundTrip = localDrive && isRoundTripValue_(p.roundTrip);
+      var journeyDistance = localDrive ? localBaseDistance * (localRoundTrip ? 2 : 1) : (Number(p.distance) || 0);
+      var journeyName = localDrive ? (localBaseDistance === 0.5 ? "KBT QUICK HOP" : "KBT LOCAL LOOP") : (p.tripName || "");
+      s.appendRow([p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), localDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), localDrive ? "" : driveLogUpper_(p.destination), driveLogUpper_(journeyName), localDrive ? "" : (p.startOdo!==""?p.startOdo:""), localDrive ? "" : (p.endOdo!==""?p.endOdo:""), journeyDistance, driveLogUpper_(p.notes), time, (localDrive ? localRoundTrip : isRoundTripValue_(p.roundTrip)) ? "TRUE" : "FALSE", localDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]);
     } 
     else if (type === "edit_journey") {
       var s = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
       if (s.getLastRow() > 1) {
         var targetRow = Number(p.rowIndex) >= 2 && Number(p.rowIndex) <= s.getLastRow() ? Number(p.rowIndex) : -1;
         if (targetRow !== -1) {
-          var editLocalDrive = p.localDrive === true || String(p.localDrive).toLowerCase() === "true" || String(p.tripName||"").trim().toUpperCase() === "KBT DRIVE";
-          s.getRange(targetRow, 1, 1, 12).setValues([[p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), editLocalDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), editLocalDrive ? "" : driveLogUpper_(p.destination), editLocalDrive ? "KBT DRIVE" : driveLogUpper_(p.tripName), editLocalDrive ? "" : (p.startOdo!==""?p.startOdo:""), editLocalDrive ? "" : (p.endOdo!==""?p.endOdo:""), editLocalDrive ? 1 : (Number(p.distance)||0), driveLogUpper_(p.notes), time+" (Edited)", editLocalDrive ? "FALSE" : (isRoundTripValue_(p.roundTrip) ? "TRUE" : "FALSE"), editLocalDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]]);
+          var editName = String(p.tripName||"").trim().toUpperCase();
+          var editLocalDrive = p.localDrive === true || String(p.localDrive).toLowerCase() === "true" || ["KBT DRIVE","KBT QUICK HOP","KBT LOCAL LOOP","LOCAL TRIP","LOCAL DRIVE"].indexOf(editName) !== -1;
+          var editLocalBase = editLocalDrive ? (Number(p.localDistance) === 0.5 || editName === "KBT QUICK HOP" ? 0.5 : 1) : 0;
+          var editRoundTrip = isRoundTripValue_(p.roundTrip);
+          var editDistance = editLocalDrive ? editLocalBase * (editRoundTrip ? 2 : 1) : (Number(p.distance)||0);
+          s.getRange(targetRow, 1, 1, 12).setValues([[p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), editLocalDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), editLocalDrive ? "" : driveLogUpper_(p.destination), editLocalDrive ? (editLocalBase === 0.5 ? "KBT QUICK HOP" : "KBT LOCAL LOOP") : driveLogUpper_(p.tripName), editLocalDrive ? "" : (p.startOdo!==""?p.startOdo:""), editLocalDrive ? "" : (p.endOdo!==""?p.endOdo:""), editDistance, driveLogUpper_(p.notes), time+" (Edited)", editRoundTrip ? "TRUE" : "FALSE", editLocalDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]);
         }
       }
     }
@@ -614,13 +620,17 @@ function doPost(e) {
       // Keep Created At (column F) untouched; aliases belong in column G.
       fleetSheet.getRange(fleetRow, 2, 1, 4).setValues([[newName, vehicle.category || "car", driveLogUpper_(vehicle.sublabel), Number(vehicle.interval) || 5000]]);
       fleetSheet.getRange(fleetRow, 7).setValue(aliases.join(" || "));
-      if (oldName && oldName !== newName) {
-        updateVehicleNameInLogSheet_(ss, "Journeys", 2, oldName, newName);
-        updateVehicleNameInLogSheet_(ss, "Fuel_Logs", 2, oldName, newName);
-        updateVehicleNameInLogSheet_(ss, "Maintenance_Logs", 2, oldName, newName);
-        updateVehicleNameInLogSheet_(ss, "Mileage_Calculations", 2, oldName, newName);
-        updateVehicleNameInLogSheet_(ss, "Active_Journeys", 3, oldName, newName);
-      }
+      var renameKeys = Array.isArray(p.oldNames) ? p.oldNames.map(driveLogUpper_).filter(Boolean) : [];
+      if (oldName) renameKeys.push(driveLogUpper_(oldName));
+      aliases.forEach(function(alias) { renameKeys.push(driveLogUpper_(alias)); });
+      renameKeys = renameKeys.filter(function(value, index, list) { return value && list.indexOf(value) === index; });
+      renameKeys.forEach(function(alias) {
+        updateVehicleNameInLogSheet_(ss, "Journeys", 2, alias, newName);
+        updateVehicleNameInLogSheet_(ss, "Fuel_Logs", 2, alias, newName);
+        updateVehicleNameInLogSheet_(ss, "Maintenance_Logs", 2, alias, newName);
+        updateVehicleNameInLogSheet_(ss, "Mileage_Calculations", 2, alias, newName);
+        updateVehicleNameInLogSheet_(ss, "Active_Journeys", 3, alias, newName);
+      });
     }
     else if (type === "new_vehicle" || type === "sync_fleet") {
       var s = getOrCreateSheet(ss, "Vehicles", ["ID", "Name", "Category", "Sublabel", "Service Interval", "Created At", "Aliases"]);
