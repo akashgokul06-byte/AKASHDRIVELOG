@@ -9,8 +9,8 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/drivelog-icon.svg" />
   <link rel="apple-touch-icon" href="./icons/drivelog-icon.svg" />
-  <link rel="preload" as="image" href="/AKASHDRIVELOG/assets/drivelog-landscape.png" />
-  <link rel="preload" as="image" href="/AKASHDRIVELOG/assets/drivelog-portrait.png" media="(max-width: 640px)" />
+  <link rel="preload" as="image" href="./assets/drivelog-landscape.png" />
+  <link rel="preload" as="image" href="./assets/drivelog-portrait.png" media="(max-width: 640px)" />
   <title>Akash's DriveLog</title>
 
   <!-- Tailwind CSS CDN -->
@@ -889,8 +889,8 @@
     let sheetsWebhookUrl = localStorage.getItem('akash_sheets_url') || DEFAULT_SHEETS_WEBHOOK_URL;
     // Always use the two repository wallpapers. Clear any older device-local
     // wallpaper overrides so every browser and PWA displays the same artwork.
-    const DEFAULT_HERO_WALLPAPER = '/AKASHDRIVELOG/assets/drivelog-landscape.png';
-    const DEFAULT_MOBILE_HERO_WALLPAPER = '/AKASHDRIVELOG/assets/drivelog-portrait.png';
+    const DEFAULT_HERO_WALLPAPER = './assets/drivelog-landscape.png';
+    const DEFAULT_MOBILE_HERO_WALLPAPER = './assets/drivelog-portrait.png';
     ['akash_wallpaper','akash_wallpaper_desktop','akash_wallpaper_mobile'].forEach(key => localStorage.removeItem(key));
     function applyHeroWallpaper() {
       const hero = document.getElementById('hero-section');
@@ -1338,163 +1338,7 @@
       const routeHtml=routeRows.map(r=>'<tr><td>'+escapeAnalyticsHtml(r.name)+'</td><td>'+r.trips+'</td><td>'+r.km.toFixed(2)+' KM</td><td>'+(r.km/r.trips).toFixed(2)+' KM</td></tr>').join('');
       const body=rows.map(j=>'<tr><td>'+escapeAnalyticsHtml(formatJourneyDateDisplay(j.date))+'</td><td>'+escapeAnalyticsHtml(getCurrentFleetDisplayName(j.vehicle))+'</td><td>'+escapeAnalyticsHtml(j.tripName||'')+'</td><td>'+escapeAnalyticsHtml(getAnalyticsRouteLabel(j))+'</td><td>'+journeyDistanceKm(j).toFixed(2)+'</td><td>'+(isRoundTripJourney(j.roundTrip)?'ROUND TRIP':'ONE WAY')+'</td></tr>').join('');
       popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>AKASH DRIVELOG ANALYTICS</title><style>body{font:12px Arial;padding:24px;color:#172033}h1{font-size:20px;margin-bottom:4px}h2{font-size:14px;margin:24px 0 8px}p{color:#475569}.filters{background:#f1f5f9;padding:10px;border:1px solid #cbd5e1;line-height:1.6}.kpis{display:flex;gap:12px;margin:14px 0}.kpis div{border:1px solid #cbd5e1;padding:10px;flex:1}.kpis strong{display:block;font-size:18px;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#e2e8f0}td:nth-child(2),td:nth-child(3),td:nth-child(4){text-align:right}.bar{height:9px;background:#e2e8f0;border-radius:8px;overflow:hidden}.bar span{display:block;height:100%;background:#0891b2}@media print{button{display:none}body{padding:8px}}</style></head><body><h1>AKASH DRIVELOG · ANALYTICS REPORT</h1><p>GENERATED '+escapeAnalyticsHtml(new Date().toLocaleString())+'</p><div class="filters"><b>APPLIED FILTERS</b><br>'+escapeAnalyticsHtml(getAnalyticsFilterSummary())+'</div><div class="kpis"><div>TOTAL DISTANCE<strong>'+total.toFixed(2)+' KM</strong></div><div>TOTAL TRIPS<strong>'+rows.length+'</strong></div><div>AVERAGE / TRIP<strong>'+(rows.length?total/rows.length:0).toFixed(2)+' KM</strong></div></div><button onclick="window.print()">PRINT / SAVE AS PDF</button><h2>FLEET PERFORMANCE</h2><table><thead><tr><th>FLEET</th><th>TRIPS</th><th>TOTAL KM</th><th>DISTANCE COMPARISON</th></tr></thead><tbody>'+fleetHtml+'</tbody></table><h2>TOP ROUTES</h2><table><thead><tr><th>ROUTE</th><th>TRIPS</th><th>TOTAL KM</th><th>AVG KM</th></tr></thead><tbody>'+routeHtml+'</tbody></table><h2>FILTERED JOURNEY DETAILS</h2><table><thead><tr><th>DATE</th><th>FLEET</th><th>TRIP NAME</th><th>ROUTE</th><th>KM</th><th>TRIP TYPE</th></tr></thead><tbody>'+body+'</tbody></table>
-<script>
-/* DriveLog universal date controls: visible DD-MM-YYYY entry + custom calendar.
-   The original date inputs remain the data interface and retain ISO YYYY-MM-DD values. */
-(function(){
-  const isoPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
-  const displayPattern = /^(\d{2})-(\d{2})-(\d{4})$/;
-  const valueDescriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
-  const weekNames = ['SU','MO','TU','WE','TH','FR','SA'];
-  const monthNames = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
-  let openPicker = null;
 
-  function pad(n){return String(n).padStart(2,'0');}
-  function validParts(y,m,d){const x=new Date(y,m-1,d);return x.getFullYear()===y&&x.getMonth()===m-1&&x.getDate()===d;}
-  function isoToDisplay(iso){
-    const m=String(iso||'').match(isoPattern);
-    return m ? m[3]+'-'+m[2]+'-'+m[1] : '';
-  }
-  function displayToIso(value){
-    const m=String(value||'').trim().match(displayPattern);
-    if(!m)return null;
-    const d=Number(m[1]), mo=Number(m[2]), y=Number(m[3]);
-    if(y<1900||y>2200||!validParts(y,mo,d))return null;
-    return y+'-'+pad(mo)+'-'+pad(d);
-  }
-  function todayIso(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
-  function dispatchValueEvents(source){
-    source.dispatchEvent(new Event('input',{bubbles:true}));
-    source.dispatchEvent(new Event('change',{bubbles:true}));
-  }
-  function closeAll(except){
-    document.querySelectorAll('.drivelog-date-popover').forEach(p=>{if(p!==except)p.hidden=true;});
-    if(!except)openPicker=null;
-  }
-  function createPicker(source){
-    if(!source || source.dataset.drivelogDateReady==='1')return;
-    source.dataset.drivelogDateReady='1';
-    const wrap=document.createElement('div');
-    wrap.className='drivelog-date-wrap';
-    const display=document.createElement('input');
-    display.type='text';
-    display.className='drivelog-date-entry';
-    display.placeholder='DD-MM-YYYY';
-    display.autocomplete='off';
-    display.inputMode='numeric';
-    display.setAttribute('aria-label','Date in DD-MM-YYYY format');
-    if(source.required)display.required=true;
-    if(source.title)display.title=source.title;
-    const trigger=document.createElement('button');
-    trigger.type='button';
-    trigger.className='drivelog-date-trigger';
-    trigger.setAttribute('aria-label','OPEN CALENDAR');
-    trigger.innerHTML='<i class="fa-regular fa-calendar"></i>';
-    const pop=document.createElement('div');
-    pop.className='drivelog-date-popover';
-    pop.hidden=true;
-    wrap.append(display,trigger,pop);
-    source.classList.add('drivelog-date-source');
-    source.removeAttribute('required');
-    source.insertAdjacentElement('afterend',wrap);
-
-    let view=new Date();
-    view.setDate(1);
-    let lastValid=source.value||'';
-    function syncFromSource(){
-      const shown=isoToDisplay(valueDescriptor.get.call(source));
-      display.value=shown;
-      display.classList.remove('drivelog-date-invalid');
-      lastValid=valueDescriptor.get.call(source)||'';
-      if(lastValid){const p=lastValid.match(isoPattern);if(p){view=new Date(Number(p[1]),Number(p[2])-1,1);}}
-    }
-    function setIso(iso,fire){
-      valueDescriptor.set.call(source,iso||'');
-      display.value=isoToDisplay(iso);
-      display.classList.remove('drivelog-date-invalid');
-      lastValid=iso||'';
-      if(iso){const p=iso.match(isoPattern);view=new Date(Number(p[1]),Number(p[2])-1,1);}
-      if(fire)dispatchValueEvents(source);
-    }
-    Object.defineProperty(source,'value',{
-      configurable:true,
-      get:function(){return valueDescriptor.get.call(this);},
-      set:function(v){valueDescriptor.set.call(this,v);if(this===source){display.value=isoToDisplay(v);display.classList.remove('drivelog-date-invalid');lastValid=v||'';}}
-    });
-    display.addEventListener('input',function(){
-      const raw=display.value.replace(/\D/g,'').slice(0,8);
-      display.value=raw.length>4 ? raw.slice(0,2)+'-'+raw.slice(2,4)+'-'+raw.slice(4) : (raw.length>2 ? raw.slice(0,2)+'-'+raw.slice(2) : raw);
-      if(raw.length===8){
-        const iso=displayToIso(display.value);
-        if(iso){display.setCustomValidity('');setIso(iso,true);}else{display.setCustomValidity('ENTER A VALID DATE IN DD-MM-YYYY FORMAT');display.classList.add('drivelog-date-invalid');}
-      }else{display.setCustomValidity('');display.classList.remove('drivelog-date-invalid');}
-    });
-    display.addEventListener('blur',function(){
-      if(!display.value.trim()){display.setCustomValidity('');setIso('',true);return;}
-      const iso=displayToIso(display.value);
-      if(iso){display.setCustomValidity('');setIso(iso,true);}else{display.setCustomValidity('ENTER A VALID DATE IN DD-MM-YYYY FORMAT');display.classList.add('drivelog-date-invalid');}
-    });
-
-    function render(){
-      const y=view.getFullYear(),m=view.getMonth();
-      const first=new Date(y,m,1),start=new Date(y,m,1-first.getDay());
-      const selected=valueDescriptor.get.call(source);
-      const today=todayIso();
-      let days='';
-      for(let i=0;i<42;i++){
-        const d=new Date(start);d.setDate(start.getDate()+i);
-        const iso=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
-        const cls=['drivelog-date-day'];
-        if(d.getMonth()!==m)cls.push('is-outside');
-        if(iso===today)cls.push('is-today');
-        if(iso===selected)cls.push('is-selected');
-        days+='<button type="button" class="'+cls.join(' ')+'" data-date="'+iso+'">'+d.getDate()+'</button>';
-      }
-      pop.innerHTML=
-        '<div class="drivelog-date-head"><div class="drivelog-date-month">'+monthNames[m]+' '+y+'</div>'+
-        '<div class="drivelog-date-nav"><button type="button" data-step="-1" aria-label="PREVIOUS MONTH"><i class="fa-solid fa-chevron-left"></i></button>'+
-        '<button type="button" data-step="1" aria-label="NEXT MONTH"><i class="fa-solid fa-chevron-right"></i></button></div></div>'+
-        '<div class="drivelog-date-week">'+weekNames.map(x=>'<span>'+x+'</span>').join('')+'</div>'+
-        '<div class="drivelog-date-grid">'+days+'</div>'+
-        '<div class="drivelog-date-foot"><button type="button" data-action="today">TODAY</button><button type="button" data-action="clear">CLEAR</button></div>';
-    }
-    function show(){
-      closeAll(pop);
-      render();
-      pop.hidden=false;
-      openPicker=pop;
-    }
-    trigger.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();if(!pop.hidden){pop.hidden=true;openPicker=null;}else show();});
-    display.addEventListener('click',function(){if(pop.hidden)show();});
-    pop.addEventListener('click',function(e){
-      const step=e.target.closest('[data-step]');
-      if(step){view.setMonth(view.getMonth()+Number(step.dataset.step));render();return;}
-      const day=e.target.closest('[data-date]');
-      if(day){setIso(day.dataset.date,true);pop.hidden=true;openPicker=null;return;}
-      const action=e.target.closest('[data-action]');
-      if(action&&action.dataset.action==='today'){setIso(todayIso(),true);pop.hidden=true;openPicker=null;}
-      if(action&&action.dataset.action==='clear'){setIso('',true);pop.hidden=true;openPicker=null;}
-    });
-    source.addEventListener('change',syncFromSource);
-    syncFromSource();
-  }
-
-  function scan(root){
-    if(root.matches&&root.matches('input[type="date"]'))createPicker(root);
-    if(root.querySelectorAll)root.querySelectorAll('input[type="date"]').forEach(createPicker);
-  }
-  function boot(){
-    scan(document);
-    const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)scan(node);})));
-    observer.observe(document.body,{childList:true,subtree:true});
-    document.addEventListener('click',function(e){
-      if(openPicker&&!e.target.closest('.drivelog-date-wrap'))closeAll(null);
-    });
-    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&openPicker)closeAll(null);});
-  }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
-})();
-</script>
 
 </body></html>');
       popup.document.close();
@@ -3158,6 +3002,163 @@
       document.body.appendChild(box);
       setTimeout(() => box.remove(), 3500);
     }
+  </script>
+  <script>
+/* DriveLog universal date controls: visible DD-MM-YYYY entry + custom calendar.
+   The original date inputs remain the data interface and retain ISO YYYY-MM-DD values. */
+(function(){
+  const isoPattern = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const displayPattern = /^(\d{2})-(\d{2})-(\d{4})$/;
+  const valueDescriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
+  const weekNames = ['SU','MO','TU','WE','TH','FR','SA'];
+  const monthNames = ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'];
+  let openPicker = null;
+
+  function pad(n){return String(n).padStart(2,'0');}
+  function validParts(y,m,d){const x=new Date(y,m-1,d);return x.getFullYear()===y&&x.getMonth()===m-1&&x.getDate()===d;}
+  function isoToDisplay(iso){
+    const m=String(iso||'').match(isoPattern);
+    return m ? m[3]+'-'+m[2]+'-'+m[1] : '';
+  }
+  function displayToIso(value){
+    const m=String(value||'').trim().match(displayPattern);
+    if(!m)return null;
+    const d=Number(m[1]), mo=Number(m[2]), y=Number(m[3]);
+    if(y<1900||y>2200||!validParts(y,mo,d))return null;
+    return y+'-'+pad(mo)+'-'+pad(d);
+  }
+  function todayIso(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+  function dispatchValueEvents(source){
+    source.dispatchEvent(new Event('input',{bubbles:true}));
+    source.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  function closeAll(except){
+    document.querySelectorAll('.drivelog-date-popover').forEach(p=>{if(p!==except)p.hidden=true;});
+    if(!except)openPicker=null;
+  }
+  function createPicker(source){
+    if(!source || source.dataset.drivelogDateReady==='1')return;
+    source.dataset.drivelogDateReady='1';
+    const wrap=document.createElement('div');
+    wrap.className='drivelog-date-wrap';
+    const display=document.createElement('input');
+    display.type='text';
+    display.className='drivelog-date-entry';
+    display.placeholder='DD-MM-YYYY';
+    display.autocomplete='off';
+    display.inputMode='numeric';
+    display.setAttribute('aria-label','Date in DD-MM-YYYY format');
+    if(source.required)display.required=true;
+    if(source.title)display.title=source.title;
+    const trigger=document.createElement('button');
+    trigger.type='button';
+    trigger.className='drivelog-date-trigger';
+    trigger.setAttribute('aria-label','OPEN CALENDAR');
+    trigger.innerHTML='<i class="fa-regular fa-calendar"></i>';
+    const pop=document.createElement('div');
+    pop.className='drivelog-date-popover';
+    pop.hidden=true;
+    wrap.append(display,trigger,pop);
+    source.classList.add('drivelog-date-source');
+    source.removeAttribute('required');
+    source.insertAdjacentElement('afterend',wrap);
+
+    let view=new Date();
+    view.setDate(1);
+    let lastValid=source.value||'';
+    function syncFromSource(){
+      const shown=isoToDisplay(valueDescriptor.get.call(source));
+      display.value=shown;
+      display.classList.remove('drivelog-date-invalid');
+      lastValid=valueDescriptor.get.call(source)||'';
+      if(lastValid){const p=lastValid.match(isoPattern);if(p){view=new Date(Number(p[1]),Number(p[2])-1,1);}}
+    }
+    function setIso(iso,fire){
+      valueDescriptor.set.call(source,iso||'');
+      display.value=isoToDisplay(iso);
+      display.classList.remove('drivelog-date-invalid');
+      lastValid=iso||'';
+      if(iso){const p=iso.match(isoPattern);view=new Date(Number(p[1]),Number(p[2])-1,1);}
+      if(fire)dispatchValueEvents(source);
+    }
+    Object.defineProperty(source,'value',{
+      configurable:true,
+      get:function(){return valueDescriptor.get.call(this);},
+      set:function(v){valueDescriptor.set.call(this,v);if(this===source){display.value=isoToDisplay(v);display.classList.remove('drivelog-date-invalid');lastValid=v||'';}}
+    });
+    display.addEventListener('input',function(){
+      const raw=display.value.replace(/\D/g,'').slice(0,8);
+      display.value=raw.length>4 ? raw.slice(0,2)+'-'+raw.slice(2,4)+'-'+raw.slice(4) : (raw.length>2 ? raw.slice(0,2)+'-'+raw.slice(2) : raw);
+      if(raw.length===8){
+        const iso=displayToIso(display.value);
+        if(iso){display.setCustomValidity('');setIso(iso,true);}else{display.setCustomValidity('ENTER A VALID DATE IN DD-MM-YYYY FORMAT');display.classList.add('drivelog-date-invalid');}
+      }else{display.setCustomValidity('');display.classList.remove('drivelog-date-invalid');}
+    });
+    display.addEventListener('blur',function(){
+      if(!display.value.trim()){display.setCustomValidity('');setIso('',true);return;}
+      const iso=displayToIso(display.value);
+      if(iso){display.setCustomValidity('');setIso(iso,true);}else{display.setCustomValidity('ENTER A VALID DATE IN DD-MM-YYYY FORMAT');display.classList.add('drivelog-date-invalid');}
+    });
+
+    function render(){
+      const y=view.getFullYear(),m=view.getMonth();
+      const first=new Date(y,m,1),start=new Date(y,m,1-first.getDay());
+      const selected=valueDescriptor.get.call(source);
+      const today=todayIso();
+      let days='';
+      for(let i=0;i<42;i++){
+        const d=new Date(start);d.setDate(start.getDate()+i);
+        const iso=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+        const cls=['drivelog-date-day'];
+        if(d.getMonth()!==m)cls.push('is-outside');
+        if(iso===today)cls.push('is-today');
+        if(iso===selected)cls.push('is-selected');
+        days+='<button type="button" class="'+cls.join(' ')+'" data-date="'+iso+'">'+d.getDate()+'</button>';
+      }
+      pop.innerHTML=
+        '<div class="drivelog-date-head"><div class="drivelog-date-month">'+monthNames[m]+' '+y+'</div>'+
+        '<div class="drivelog-date-nav"><button type="button" data-step="-1" aria-label="PREVIOUS MONTH"><i class="fa-solid fa-chevron-left"></i></button>'+
+        '<button type="button" data-step="1" aria-label="NEXT MONTH"><i class="fa-solid fa-chevron-right"></i></button></div></div>'+
+        '<div class="drivelog-date-week">'+weekNames.map(x=>'<span>'+x+'</span>').join('')+'</div>'+
+        '<div class="drivelog-date-grid">'+days+'</div>'+
+        '<div class="drivelog-date-foot"><button type="button" data-action="today">TODAY</button><button type="button" data-action="clear">CLEAR</button></div>';
+    }
+    function show(){
+      closeAll(pop);
+      render();
+      pop.hidden=false;
+      openPicker=pop;
+    }
+    trigger.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();if(!pop.hidden){pop.hidden=true;openPicker=null;}else show();});
+    display.addEventListener('click',function(){if(pop.hidden)show();});
+    pop.addEventListener('click',function(e){
+      const step=e.target.closest('[data-step]');
+      if(step){view.setMonth(view.getMonth()+Number(step.dataset.step));render();return;}
+      const day=e.target.closest('[data-date]');
+      if(day){setIso(day.dataset.date,true);pop.hidden=true;openPicker=null;return;}
+      const action=e.target.closest('[data-action]');
+      if(action&&action.dataset.action==='today'){setIso(todayIso(),true);pop.hidden=true;openPicker=null;}
+      if(action&&action.dataset.action==='clear'){setIso('',true);pop.hidden=true;openPicker=null;}
+    });
+    source.addEventListener('change',syncFromSource);
+    syncFromSource();
+  }
+
+  function scan(root){
+    if(root.matches&&root.matches('input[type="date"]'))createPicker(root);
+    if(root.querySelectorAll)root.querySelectorAll('input[type="date"]').forEach(createPicker);
+  }
+  function boot(){
+    scan(document);
+    const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1)scan(node);})));
+    observer.observe(document.body,{childList:true,subtree:true});
+    document.addEventListener('click',function(e){
+      if(openPicker&&!e.target.closest('.drivelog-date-wrap'))closeAll(null);
+    });
+    document.addEventListener('keydown',function(e){if(e.key==='Escape'&&openPicker)closeAll(null);});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+})();
   </script>
   <script>
     // PWA support: register the app shell worker without changing app data or API calls.
