@@ -368,7 +368,7 @@ function doGet(e) {
     }
     var activeJourney = activeJourneys.length ? activeJourneys[0] : null;
 
-    var output = ContentService.createTextOutput(JSON.stringify({
+    var responseData = {
       status: "success",
       journeys: journeys,
       activeJourney: activeJourney,
@@ -383,17 +383,23 @@ function doGet(e) {
       generalDocs: generalDocs,
       reminderState: reminderState,
       wallpaperUrl: wallpaperUrl
-    }));
-    output.setMimeType(ContentService.MimeType.JSON);
-    return output;
+    };
+    var callback = e && e.parameter ? String(e.parameter.callback || "") : "";
+    if (callback) {
+      if (!/^[A-Za-z_$][0-9A-Za-z_$]*$/.test(callback)) throw new Error("Invalid JSONP callback.");
+      return ContentService.createTextOutput(callback + "(" + JSON.stringify(responseData) + ");")
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
+    return ContentService.createTextOutput(JSON.stringify(responseData)).setMimeType(ContentService.MimeType.JSON);
 
   } catch (err) {
-    var errOutput = ContentService.createTextOutput(JSON.stringify({
-      status: "error",
-      message: err.toString()
-    }));
-    errOutput.setMimeType(ContentService.MimeType.JSON);
-    return errOutput;
+    var errorData = {status: "error", message: err.toString()};
+    var errorCallback = e && e.parameter ? String(e.parameter.callback || "") : "";
+    if (errorCallback && /^[A-Za-z_$][0-9A-Za-z_$]*$/.test(errorCallback)) {
+      return ContentService.createTextOutput(errorCallback + "(" + JSON.stringify(errorData) + ");")
+        .setMimeType(ContentService.MimeType.JAVASCRIPT);
+    }
+    return ContentService.createTextOutput(JSON.stringify(errorData)).setMimeType(ContentService.MimeType.JSON);
   }
 }
 
