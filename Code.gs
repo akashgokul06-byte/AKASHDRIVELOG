@@ -437,6 +437,14 @@ function deleteExpiredOdometerPhotos() {
 }
 
 // POST: Saves or syncs features and explicitly updates App_Metadata rows
+// Normalize user-entered text at the database boundary as well as in the frontend.
+function driveLogUpper_(value) {
+  return value === null || value === undefined ? "" : String(value).trim().toLocaleUpperCase();
+}
+function driveLogUpperStops_(value) {
+  return Array.isArray(value) ? value.map(driveLogUpper_).filter(Boolean) : [];
+}
+
 function doPost(e) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -450,14 +458,14 @@ function doPost(e) {
       var newId = String(p.id || new Date().getTime());
       var existingIds = active.getLastRow() > 1 ? active.getRange(2,1,active.getLastRow()-1,1).getValues().map(function(r){return String(r[0]);}) : [];
       if (existingIds.indexOf(newId) !== -1) throw new Error("This trip ID already exists.");
-      active.appendRow([newId,p.date||"",p.vehicle||"Car Mode",p.startPlace||"",p.destination||"",p.tripName||"",Number(p.startOdo)||0,(Array.isArray(p.stops)?p.stops:[]).join(" || "),p.startedAt||time]);
+      active.appendRow([newId,p.date||"",driveLogUpper_(p.vehicle||"Car Mode"),driveLogUpper_(p.startPlace),driveLogUpper_(p.destination),driveLogUpper_(p.tripName),Number(p.startOdo)||0,driveLogUpperStops_(p.stops).join(" || "),p.startedAt||time]);
     }
     else if (type === "active_journey_update") {
       var active = getOrCreateSheet(ss, "Active_Journeys", ["ID","Date","Vehicle","Start","Destination","Trip Name","Start Odo","Via / Stops","Started At"]);
       var rows = active.getLastRow() > 1 ? active.getRange(2,1,active.getLastRow()-1,9).getValues() : [];
       var rowOffset = rows.findIndex(function(r){return String(r[0]) === String(p.id||"");});
       if (rowOffset < 0) throw new Error("Unclosed trip not found for update.");
-      active.getRange(rowOffset+2,1,1,9).setValues([[String(p.id),p.date||"",p.vehicle||"Car Mode",p.startPlace||"",p.destination||"",p.tripName||"",Number(p.startOdo)||0,(Array.isArray(p.stops)?p.stops:[]).join(" || "),p.startedAt||time]]);
+      active.getRange(rowOffset+2,1,1,9).setValues([[String(p.id),p.date||"",driveLogUpper_(p.vehicle||"Car Mode"),driveLogUpper_(p.startPlace),driveLogUpper_(p.destination),driveLogUpper_(p.tripName),Number(p.startOdo)||0,driveLogUpperStops_(p.stops).join(" || "),p.startedAt||time]]);
     }
     else if (type === "active_journey_clear") {
       // Legacy action is intentionally disabled: starting another trip must never erase an unclosed trip.
@@ -470,7 +478,7 @@ function doPost(e) {
       if (rowOffset < 0) throw new Error("The selected unclosed trip could not be matched. Please sync and try again.");
       var stored = rows[rowOffset];
       var j = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
-      j.appendRow([p.date||stored[1],p.vehicle||stored[2],p.startPlace||stored[3],p.destination||stored[4],p.tripName||stored[5],Number(p.startOdo)||Number(stored[6]),Number(p.endOdo)||0,Number(p.distance)||0,p.notes||"",time,"FALSE",(Array.isArray(p.stops)?p.stops:[]).join(" || ")]);
+      j.appendRow([p.date||stored[1],driveLogUpper_(p.vehicle||stored[2]),driveLogUpper_(p.startPlace||stored[3]),driveLogUpper_(p.destination||stored[4]),driveLogUpper_(p.tripName||stored[5]),Number(p.startOdo)||Number(stored[6]),Number(p.endOdo)||0,Number(p.distance)||0,driveLogUpper_(p.notes),time,"FALSE",driveLogUpperStops_(p.stops).join(" || ")]);
       active.deleteRow(rowOffset+2);
     }
     else if (type === "odometer_photos") {
@@ -481,7 +489,7 @@ function doPost(e) {
       var localDrive = p.localDrive === true || String(p.localDrive).toLowerCase() === "true";
       var journeyDistance = localDrive ? 1 : (Number(p.distance) || 0);
       var journeyName = localDrive ? "KBT DRIVE" : (p.tripName || "");
-      s.appendRow([p.date||"", p.vehicle||"Car Mode", localDrive ? "KADAMBATHUR" : (p.startPlace||""), localDrive ? "" : (p.destination||""), journeyName, localDrive ? "" : (p.startOdo!==""?p.startOdo:""), localDrive ? "" : (p.endOdo!==""?p.endOdo:""), journeyDistance, p.notes||"", time, localDrive ? "FALSE" : (isRoundTripValue_(p.roundTrip) ? "TRUE" : "FALSE"), localDrive ? "" : (Array.isArray(p.via)?p.via.join(" || "):(Array.isArray(p.stops)?p.stops.join(" || "):""))]);
+      s.appendRow([p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), localDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), localDrive ? "" : driveLogUpper_(p.destination), driveLogUpper_(journeyName), localDrive ? "" : (p.startOdo!==""?p.startOdo:""), localDrive ? "" : (p.endOdo!==""?p.endOdo:""), journeyDistance, driveLogUpper_(p.notes), time, localDrive ? "FALSE" : (isRoundTripValue_(p.roundTrip) ? "TRUE" : "FALSE"), localDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]);
     } 
     else if (type === "edit_journey") {
       var s = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
@@ -489,7 +497,7 @@ function doPost(e) {
         var targetRow = Number(p.rowIndex) >= 2 && Number(p.rowIndex) <= s.getLastRow() ? Number(p.rowIndex) : -1;
         if (targetRow !== -1) {
           var editLocalDrive = p.localDrive === true || String(p.localDrive).toLowerCase() === "true" || String(p.tripName||"").trim().toUpperCase() === "KBT DRIVE";
-          s.getRange(targetRow, 1, 1, 12).setValues([[p.date||"", p.vehicle||"Car Mode", editLocalDrive ? "KADAMBATHUR" : (p.startPlace||""), editLocalDrive ? "" : (p.destination||""), editLocalDrive ? "KBT DRIVE" : (p.tripName||""), editLocalDrive ? "" : (p.startOdo!==""?p.startOdo:""), editLocalDrive ? "" : (p.endOdo!==""?p.endOdo:""), editLocalDrive ? 1 : (Number(p.distance)||0), p.notes||"", time+" (Edited)", editLocalDrive ? "FALSE" : (isRoundTripValue_(p.roundTrip) ? "TRUE" : "FALSE"), editLocalDrive ? "" : (Array.isArray(p.via)?p.via.join(" || "):(Array.isArray(p.stops)?p.stops.join(" || "):""))]]);
+          s.getRange(targetRow, 1, 1, 12).setValues([[p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), editLocalDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), editLocalDrive ? "" : driveLogUpper_(p.destination), editLocalDrive ? "KBT DRIVE" : driveLogUpper_(p.tripName), editLocalDrive ? "" : (p.startOdo!==""?p.startOdo:""), editLocalDrive ? "" : (p.endOdo!==""?p.endOdo:""), editLocalDrive ? 1 : (Number(p.distance)||0), driveLogUpper_(p.notes), time+" (Edited)", editLocalDrive ? "FALSE" : (isRoundTripValue_(p.roundTrip) ? "TRUE" : "FALSE"), editLocalDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]]);
         }
       }
     }
