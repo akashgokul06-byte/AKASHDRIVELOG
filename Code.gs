@@ -294,7 +294,7 @@ function doGet(e) {
 
     // 5. Read Vehicles
     var vehicles = [];
-    var vSheet = getOrCreateSheet(ss, "Vehicles", ["ID", "Name", "Category", "Sublabel", "Service Interval", "Created At"]);
+    var vSheet = getOrCreateSheet(ss, "Vehicles", ["ID", "Name", "Category", "Sublabel", "Service Interval", "Created At", "Aliases"]);
     if (vSheet.getLastRow() > 1) {
       var vData = vSheet.getRange(2, 1, vSheet.getLastRow() - 1, vSheet.getLastColumn()).getValues();
       for (var i = 0; i < vData.length; i++) {
@@ -310,6 +310,7 @@ function doGet(e) {
             sublabel: String(row[3] || ''),
             icon: icon,
             interval: Number(row[4]) || 5000,
+            aliases: row[6] ? String(row[6]).split("||").map(function(alias){return alias.trim();}).filter(Boolean) : [],
             lastServiceOdo: 0
           });
         }
@@ -568,16 +569,24 @@ function doPost(e) {
       s.appendRow([p.date||"", p.vehicle||"Car Mode", p.service||"", Number(p.cost)||0, p.odo||"", p.notes||"", time]);
     } 
     else if (type === "edit_vehicle") {
-      var fleetSheet = getOrCreateSheet(ss, "Vehicles", ["ID", "Name", "Category", "Sublabel", "Service Interval", "Created At"]);
+      var fleetSheet = getOrCreateSheet(ss, "Vehicles", ["ID", "Name", "Category", "Sublabel", "Service Interval", "Created At", "Aliases"]);
       var vehicle = p.vehicle || {};
       var oldName = String(p.oldName || "").trim();
       var newName = driveLogUpper_(vehicle.name);
       if (!vehicle.id || !newName) throw new Error("Vehicle ID and name are required to edit a fleet vehicle.");
-      var fleetRows = fleetSheet.getLastRow() > 1 ? fleetSheet.getRange(2, 1, fleetSheet.getLastRow() - 1, 6).getValues() : [];
+      var fleetRows = fleetSheet.getLastRow() > 1 ? fleetSheet.getRange(2, 1, fleetSheet.getLastRow() - 1, 7).getValues() : [];
       var fleetIndex = fleetRows.findIndex(function(row) { return String(row[0]) === String(vehicle.id); });
       if (fleetIndex < 0) throw new Error("Fleet vehicle not found in the Vehicles sheet.");
       var fleetRow = fleetIndex + 2;
-      fleetSheet.getRange(fleetRow, 2, 1, 4).setValues([[newName, vehicle.category || "car", driveLogUpper_(vehicle.sublabel), Number(vehicle.interval) || 5000]]);
+      var aliases = Array.isArray(vehicle.aliases) ? vehicle.aliases.map(driveLogUpper_).filter(Boolean) : [];
+      if (oldName && oldName.toUpperCase() !== newName && aliases.indexOf(oldName.toUpperCase()) === -1) aliases.push(oldName.toUpperCase());
+      if (fleetRows[fleetIndex][6]) {
+        String(fleetRows[fleetIndex][6]).split("||").forEach(function(alias) {
+          var normalizedAlias = driveLogUpper_(alias);
+          if (normalizedAlias && aliases.indexOf(normalizedAlias) === -1) aliases.push(normalizedAlias);
+        });
+      }
+      fleetSheet.getRange(fleetRow, 2, 1, 5).setValues([[newName, vehicle.category || "car", driveLogUpper_(vehicle.sublabel), Number(vehicle.interval) || 5000, aliases.join(" || ")] ]);
       if (oldName && oldName !== newName) {
         updateVehicleNameInLogSheet_(ss, "Journeys", 2, oldName, newName);
         updateVehicleNameInLogSheet_(ss, "Fuel_Logs", 2, oldName, newName);
@@ -587,7 +596,7 @@ function doPost(e) {
       }
     }
     else if (type === "new_vehicle" || type === "sync_fleet") {
-      var s = getOrCreateSheet(ss, "Vehicles", ["ID", "Name", "Category", "Sublabel", "Service Interval", "Created At"]);
+      var s = getOrCreateSheet(ss, "Vehicles", ["ID", "Name", "Category", "Sublabel", "Service Interval", "Created At", "Aliases"]);
       if (type === "new_vehicle") {
         var exists = false;
         if (s.getLastRow() > 1) {
@@ -597,14 +606,14 @@ function doPost(e) {
           }
         }
         if (!exists) {
-          s.appendRow([p.id, p.name, p.category, p.sublabel||"", p.interval||5000, time]);
+          s.appendRow([p.id, p.name, p.category, p.sublabel||"", p.interval||5000, time, ""]);
         }
       } else if (Array.isArray(p)) {
         if (s.getLastRow() > 1) {
           s.getRange(2, 1, s.getLastRow() - 1, s.getLastColumn()).clearContent();
         }
         p.forEach(function(veh) {
-          s.appendRow([veh.id, veh.name, veh.category, veh.sublabel||"", veh.interval||5000, time]);
+          s.appendRow([veh.id, veh.name, veh.category, veh.sublabel||"", veh.interval||5000, time, Array.isArray(veh.aliases) ? veh.aliases.map(driveLogUpper_).filter(Boolean).join(" || ") : ""]);
         });
       }
     }
