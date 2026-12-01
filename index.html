@@ -621,6 +621,27 @@
           <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs"><span class="text-slate-400">TRIPS <strong id="analytics-filtered-trips" class="text-amber-300 ml-1">0</strong></span><span class="text-slate-400">TOTAL KM <strong id="analytics-filtered-km" class="text-cyan-300 ml-1">0.00</strong></span><span class="text-slate-400">AVG / TRIP <strong id="analytics-filtered-average" class="text-emerald-300 ml-1">0.00</strong></span></div>
         </div>
       </div>
+        <section class="rounded-2xl border border-cyan-500/25 bg-[#071321] p-4 sm:p-5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div><h3 class="font-orbitron text-sm font-bold text-cyan-300">MOST DRIVEN PERIOD</h3><p class="text-[10px] text-slate-500 mt-1">FIND THE HIGHEST-DISTANCE MONTH OR DAY USING YOUR SELECTED FLEET AND TRIP TYPE</p></div>
+            <button type="button" onclick="resetMostDrivenFilters()" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-[10px] font-orbitron font-bold text-slate-300">RESET PERIOD</button>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">VEHICLE</label><select id="most-driven-fleet" onchange="renderMostDrivenPeriod()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-2.5 py-2.5 text-xs text-slate-100"><option value="all">ALL VEHICLES</option></select></div>
+            <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">TRIP TYPE</label><select id="most-driven-type" onchange="renderMostDrivenPeriod()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-2.5 py-2.5 text-xs text-slate-100">
+              <option value="all">ALL TRIPS</option><option value="one-way">ONE WAY</option><option value="round-trip">ROUND TRIP</option><option value="local">ALL LOCAL DRIVES</option><option value="outstation">OUTSTATION</option><option value="kbt">ALL KBT LOCAL DRIVES</option><option value="KBT QUICK HOP">KBT QUICK HOP</option><option value="KBT LOCAL LOOP">KBT LOCAL LOOP</option><option value="KBT DRIVE">KBT DRIVE</option><option value="kuthambakkam">KUTHAMBAKKAM ROUTES</option>
+            </select></div>
+            <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">YEAR</label><select id="most-driven-year" onchange="renderMostDrivenPeriod()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-2.5 py-2.5 text-xs text-slate-100"><option value="">ALL YEARS</option></select></div>
+            <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">MONTH</label><select id="most-driven-month" onchange="renderMostDrivenPeriod()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-2.5 py-2.5 text-xs text-slate-100"><option value="">ALL MONTHS</option><option value="01">JANUARY</option><option value="02">FEBRUARY</option><option value="03">MARCH</option><option value="04">APRIL</option><option value="05">MAY</option><option value="06">JUNE</option><option value="07">JULY</option><option value="08">AUGUST</option><option value="09">SEPTEMBER</option><option value="10">OCTOBER</option><option value="11">NOVEMBER</option><option value="12">DECEMBER</option></select></div>
+            <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">DAY</label><select id="most-driven-day" onchange="renderMostDrivenPeriod()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-2.5 py-2.5 text-xs text-slate-100"><option value="">AUTO / ALL DAYS</option><option value="01">01</option><option value="02">02</option><option value="03">03</option><option value="04">04</option><option value="05">05</option><option value="06">06</option><option value="07">07</option><option value="08">08</option><option value="09">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option><option value="31">31</option></select></div>
+          </div>
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="rounded-xl border border-[#17334a] bg-[#06101c] p-3"><div id="most-driven-result-label" class="text-[10px] font-orbitron text-slate-400">MOST DRIVEN DAY · ALL DATA</div><div id="most-driven-result-period" class="font-orbitron text-lg font-black text-amber-300 mt-2">—</div></div>
+            <div class="rounded-xl border border-[#17334a] bg-[#06101c] p-3"><div class="text-[10px] font-orbitron text-slate-400">DISTANCE</div><div id="most-driven-result-km" class="font-orbitron text-lg font-black text-cyan-300 mt-2">0.00 KM</div></div>
+            <div class="rounded-xl border border-[#17334a] bg-[#06101c] p-3"><div class="text-[10px] font-orbitron text-slate-400">TRIPS IN PERIOD</div><div id="most-driven-result-trips" class="font-orbitron text-lg font-black text-emerald-300 mt-2">0</div></div>
+          </div>
+          <p id="most-driven-result-note" class="text-[10px] text-slate-500 mt-3">No date filters: finds the highest-distance day across all recorded journeys.</p>
+        </section>
         <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
           <div class="bg-[#091524] border border-[#17334a] rounded-2xl p-4"><div class="text-[10px] font-orbitron text-slate-400">TOTAL DISTANCE</div><div id="analytics-total-km" class="font-orbitron text-xl sm:text-2xl font-black text-cyan-300 mt-2">0.00 KM</div></div>
           <div class="bg-[#091524] border border-[#17334a] rounded-2xl p-4"><div class="text-[10px] font-orbitron text-slate-400">TOTAL TRIPS</div><div id="analytics-total-trips" class="font-orbitron text-xl sm:text-2xl font-black text-amber-400 mt-2">0</div></div>
@@ -1254,7 +1275,82 @@
       return from+(stops.length?' → VIA '+stops.join(' → VIA ')+' → ':' → ')+to;
     }
 
+    function resetMostDrivenFilters() {
+      ['most-driven-fleet','most-driven-type'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='all';});
+      ['most-driven-year','most-driven-month','most-driven-day'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+      renderMostDrivenPeriod();
+    }
+
+    function renderMostDrivenPeriod() {
+      const fleetSelect=document.getElementById('most-driven-fleet');
+      const currentFleet=fleetSelect?.value||'all';
+      if(fleetSelect){
+        fleetSelect.innerHTML='<option value="all">ALL VEHICLES</option>'+vehicles.map(v=>'<option value="'+String(v.id).replace(/"/g,'&quot;')+'">'+String(v.name||'FLEET').toLocaleUpperCase()+'</option>').join('');
+        fleetSelect.value=[...fleetSelect.options].some(o=>o.value===currentFleet)?currentFleet:'all';
+      }
+      const yearEl=document.getElementById('most-driven-year');
+      const selectedYear=yearEl?.value||'';
+      if(yearEl){
+        const years=[...new Set(journeys.map(j=>getJourneyDateParts(j.date).year).filter(y=>/^\d{4}$/.test(y)))].sort().reverse();
+        yearEl.innerHTML='<option value="">ALL YEARS</option>'+years.map(y=>'<option value="'+y+'">'+y+'</option>').join('');
+        yearEl.value=years.includes(selectedYear)?selectedYear:'';
+      }
+      const year=yearEl?.value||'';
+      const month=document.getElementById('most-driven-month')?.value||'';
+      const day=document.getElementById('most-driven-day')?.value||'';
+      const type=document.getElementById('most-driven-type')?.value||'all';
+      const fleetId=fleetSelect?.value||'all';
+      const selectedFleet=fleetId==='all'?null:vehicles.find(v=>String(v.id)===String(fleetId));
+      const filtered=journeys.filter(j=>{
+        const p=getJourneyDateParts(j.date);
+        if(!p.iso)return false;
+        if(year&&p.year!==year)return false;
+        if(month&&p.month!==month)return false;
+        if(day&&p.day!==day)return false;
+        if(selectedFleet&&!vehicleMatchesJourney(selectedFleet,j.vehicle))return false;
+        const local=isLocalTripJourney(j), localName=getLocalDriveName(j), round=isRoundTripJourney(j.roundTrip);
+        if(type==='one-way'&&round)return false;
+        if(type==='round-trip'&&!round)return false;
+        if(type==='local'&&!local)return false;
+        if(type==='outstation'&&local)return false;
+        if(type==='kbt'&&!(local&&['KBT QUICK HOP','KBT LOCAL LOOP','KBT DRIVE'].includes(localName)))return false;
+        if(['KBT QUICK HOP','KBT LOCAL LOOP','KBT DRIVE'].includes(type)&&!(local&&localName===type))return false;
+        if(type==='kuthambakkam'&&!([j.tripName,j.startPlace,j.destination,...journeyStopsInSavedOrder(j)].join(' ').toLocaleUpperCase().includes('KUTHAMBAKKAM')))return false;
+        return true;
+      });
+      let mode='day', label='MOST DRIVEN DAY', note='No date filters: highest-distance calendar day across all recorded journeys.';
+      if(year&&!month){mode='month';label='MOST DRIVEN MONTH';note='Highest-distance month within '+year+'.';}
+      else if(year&&month&&!day){mode='day';label='MOST DRIVEN DAY';note='Highest-distance day within the selected month.';}
+      else if(year&&month&&day){mode='exact';label='SELECTED DAY';note='Distance and trips for the selected calendar date.';}
+      else if(!year&&!month&&!day){mode='day';}
+      else if(month&&!year){mode='day';note='Highest-distance matching day across all years for the selected month.';}
+      else if(day&&!month){mode='day';note='Highest-distance matching day across the selected year or all years.';}
+      const groups={};
+      filtered.forEach(j=>{
+        const p=getJourneyDateParts(j.date);
+        const key=mode==='month'?p.year+'-'+p.month:p.iso;
+        if(!groups[key])groups[key]={km:0,trips:0};
+        groups[key].km+=journeyDistanceKm(j);groups[key].trips++;
+      });
+      const entries=Object.entries(groups).sort((a,b)=>b[1].km-a[1].km||b[1].trips-a[1].trips||a[0].localeCompare(b[0]));
+      const best=mode==='exact'?(entries[0]||null):(entries[0]||null);
+      const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+      set('most-driven-result-label',label);
+      if(!best){set('most-driven-result-period','NO DATA');set('most-driven-result-km','0.00 KM');set('most-driven-result-trips','0');}
+      else{
+        const [key,data]=best;
+        let display=key;
+        if(mode==='month'){const [y,m]=key.split('-');display=new Date(Number(y),Number(m)-1,1).toLocaleString('en-IN',{month:'long',year:'numeric'});}
+        else {const [y,m,d]=key.split('-');display=new Date(Number(y),Number(m)-1,Number(d)).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});}
+        set('most-driven-result-period',display);
+        set('most-driven-result-km',data.km.toFixed(2)+' KM');
+        set('most-driven-result-trips',String(data.trips));
+      }
+      set('most-driven-result-note',note+' '+(selectedFleet?selectedFleet.name:'All vehicles')+' · '+(type==='all'?'All trip types':type.toUpperCase())+'.');
+    }
+
     function renderAnalyticsCharts() {
+      renderMostDrivenPeriod();
       const ctxDist=document.getElementById('chart-distance');
       const ctxMonthly=document.getElementById('chart-monthly');
       if(!ctxDist||!ctxMonthly)return;
@@ -1308,6 +1404,7 @@
 
     function clearAnalyticsFilters() {
       ['analytics-filter-fleet','analytics-filter-type'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='all';});
+      resetMostDrivenFilters();
       ['analytics-filter-from','analytics-filter-to','analytics-filter-min-km','analytics-filter-max-km','analytics-filter-search'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
       renderAnalyticsCharts();
     }
