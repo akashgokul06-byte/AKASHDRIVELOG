@@ -316,7 +316,7 @@ function doGet(e) {
               // fleet-edit bug. Real timestamps are never treated as aliases.
               if (!stored && row[5]) {
                 var legacyValue = String(row[5]).trim();
-                if (legacyValue && !/^\\d{1,4}[-/ ]\\w{2,}[-/ ]\\d{2,4}/i.test(legacyValue) &&
+                if (legacyValue && !/^\d{1,4}[-/ ]\w{2,}[-/ ]\d{2,4}/i.test(legacyValue) &&
                     !/^\\d{4}-\\d{2}-\\d{2}T/.test(legacyValue) && legacyValue.indexOf("GMT") === -1) {
                   stored = legacyValue;
                 }
