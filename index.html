@@ -2380,10 +2380,9 @@
         document.getElementById('j-name').value=updated.tripName||'';
         calcStops=updated.stops.slice();renderStopInputs();
         if(!sheetsWebhookUrl){alertCustom('Connect Google Sheets before saving route changes.');return;}
-        fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_update',payload:updated})})
-          .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
-          .then(data=>{const saved=Array.isArray(data.activeJourneys)?data.activeJourneys.find(t=>String(t.id)===String(updated.id)):data.activeJourney;if(data.status!=='success'||!saved)throw new Error('Cloud update not confirmed');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[saved];localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));restoreActiveJourney(saved);alertCustom('Edited route saved to Google Sheets.');})
-          .catch(err=>{console.error(err);alertCustom('Could not confirm route update in Google Sheets.');});
+        postAndConfirmActiveJourney('active_journey_update',updated)
+          .then(()=>alertCustom('Edited route saved to Google Sheets.'))
+          .catch(err=>{console.error(err);alertCustom('Could not confirm route update in Google Sheets. Your local trip details are retained.');});
       });
     }
 
@@ -2447,16 +2446,8 @@
         showJourneyReview('CONFIRM NEW JOURNEY','Vehicle: '+draft.vehicle+'\nTrip: '+draft.tripName+'\nStarting odometer: '+draft.startOdo+' km','SAVE JOURNEY').then(confirmed=>{
           if(!confirmed)return;
           window.pendingVoiceStartDraft=null;
-        fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_start',payload:draft})})
-          .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
-          .then(data=>{
-            const saved=Array.isArray(data.activeJourneys)?data.activeJourneys.find(t=>String(t.id)===String(draft.id)):data.activeJourney;
-            if(data.status!=='success'||!saved)throw new Error('Cloud did not confirm the open trip.');
-            cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[saved];
-            localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));
-            localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));
-            restoreActiveJourney(saved);
-            setActiveJourneyUI(saved);
+        postAndConfirmActiveJourney('active_journey_start',draft)
+          .then(()=>{
             clearJourneyTranscript();
             alertCustom('Journey started and saved as an OPEN trip. Add route updates or close it when finished.');
           })
@@ -2491,9 +2482,7 @@
       localStorage.setItem('akash_journeys', JSON.stringify(journeys));
       const activeDraft=cloudActiveJourney||(()=>{try{return JSON.parse(localStorage.getItem('akash_active_voice_journey')||'null')}catch(e){return null}})();
       if(activeDraft) {
-        syncToSheets('journey_complete',{...newJ,activeJourneyId:activeDraft.id})
-          .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
-          .then(data=>{if(data.status!=='success')throw new Error('Cloud refresh failed');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[];localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));const next=cloudActiveJourneys[0]||null;if(next){localStorage.setItem('akash_active_voice_journey',JSON.stringify(next));restoreActiveJourney(next);}else{cloudActiveJourney=null;localStorage.removeItem('akash_active_voice_journey');setActiveJourneyUI(null);}})
+        postAndConfirmJourneyCompletion({...newJ,activeJourneyId:activeDraft.id})
           .catch(err=>{console.error(err);alertCustom('Trip completion could not be verified in Google Sheets. Please sync before retrying.');});
       }
       else {
@@ -3112,27 +3101,57 @@
       });
     }
 
-    async function postAndConfirmJourney(type,payload) {
+    // All DriveLog writes use one transport: POST the change, then read the
+    // authoritative Apps Script snapshot through its JSONP GET endpoint.
+    async function postDriveLogChange(type,payload) {
       if(!sheetsWebhookUrl) throw new Error('Google Sheets is not connected on this device.');
       await fetch(sheetsWebhookUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type,payload})});
-      const data=await fetchSheetsJsonp(sheetsWebhookUrl);
+      return fetchSheetsJsonp(sheetsWebhookUrl);
+    }
+    function findCloudJourney(data,payload) {
       const id=String(payload.id||'');
       const norm=v=>String(v===undefined||v===null?'':v).trim().toLowerCase();
-      const distance=Number(payload.distance||0).toFixed(2);
-      const saved=Array.isArray(data.journeys)&&data.journeys.some(j=>{
+      return Array.isArray(data.journeys)&&data.journeys.find(j=>{
         if(id && String(j.id)===id) return true;
-        // Older deployed Apps Script versions do not write the Journey ID column.
-        // Confirm those records by their stable journey details instead.
-        const sameCore=norm(j.date)===norm(payload.date) &&
+        return norm(j.date)===norm(payload.date) &&
           norm(j.vehicle||'Car Mode')===norm(payload.vehicle||'Car Mode') &&
-          Number(j.distance||0).toFixed(2)===distance;
-        const sameOdo=norm(j.startOdo)===norm(payload.startOdo) && norm(j.endOdo)===norm(payload.endOdo);
-        const sameName=!norm(payload.tripName) || norm(j.tripName)===norm(payload.tripName);
-        return sameCore && sameOdo && sameName;
+          Number(j.distance||0).toFixed(2)===Number(payload.distance||0).toFixed(2) &&
+          norm(j.startOdo)===norm(payload.startOdo) &&
+          norm(j.endOdo)===norm(payload.endOdo) &&
+          (!norm(payload.tripName)||norm(j.tripName)===norm(payload.tripName));
       });
+    }
+    async function postAndConfirmJourney(type,payload) {
+      const data=await postDriveLogChange(type,payload);
+      const saved=findCloudJourney(data,payload);
       if(data.status!=='success'||!saved) throw new Error('Google Sheets has not confirmed this journey yet. It remains queued on this device.');
-      removePendingJourneySync(id);
-      return true;
+      removePendingJourneySync(payload.id);
+      return data;
+    }
+    async function postAndConfirmActiveJourney(type,payload) {
+      const data=await postDriveLogChange(type,payload);
+      const active=Array.isArray(data.activeJourneys)?data.activeJourneys:[];
+      const saved=active.find(t=>String(t.id)===String(payload.id));
+      if(data.status!=='success'||!saved) throw new Error('Google Sheets has not confirmed the open journey.');
+      cloudActiveJourneys=active;
+      localStorage.setItem('akash_active_voice_journeys',JSON.stringify(active));
+      localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));
+      restoreActiveJourney(saved);
+      setActiveJourneyUI(saved);
+      return data;
+    }
+    async function postAndConfirmJourneyCompletion(payload) {
+      const data=await postDriveLogChange('journey_complete',payload);
+      const saved=findCloudJourney(data,payload);
+      const active=Array.isArray(data.activeJourneys)?data.activeJourneys:[];
+      if(data.status!=='success'||!saved||active.some(t=>String(t.id)===String(payload.activeJourneyId))) {
+        throw new Error('Google Sheets has not confirmed journey completion.');
+      }
+      cloudActiveJourneys=active;
+      localStorage.setItem('akash_active_voice_journeys',JSON.stringify(active));
+      if(active.length){localStorage.setItem('akash_active_voice_journey',JSON.stringify(active[0]));restoreActiveJourney(active[0]);}
+      else {cloudActiveJourney=null;localStorage.removeItem('akash_active_voice_journey');setActiveJourneyUI(null);}
+      return data;
     }
     async function flushPendingJourneySyncs() {
       if(journeySyncInProgress||!sheetsWebhookUrl||!navigator.onLine) return;
