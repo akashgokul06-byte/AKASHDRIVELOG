@@ -3092,11 +3092,30 @@
       const q=getPendingJourneySyncs().filter(x=>String(x.payload && x.payload.id)!==String(id));
       localStorage.setItem(PENDING_JOURNEY_SYNC_KEY,JSON.stringify(q));
     }
+    function fetchSheetsJsonp(url) {
+      return new Promise((resolve,reject)=>{
+        const callbackName='__driveLogSheets_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+        const script=document.createElement('script');
+        const separator=url.indexOf('?')===-1?'?':'&';
+        let finished=false;
+        const cleanup=()=>{
+          if(finished)return; finished=true;
+          if(script.parentNode)script.parentNode.removeChild(script);
+          try{delete window[callbackName];}catch(e){window[callbackName]=undefined;}
+          clearTimeout(timer);
+        };
+        const timer=setTimeout(()=>{cleanup();reject(new Error('Google Sheets did not respond. Check Apps Script deployment access and URL.'));},20000);
+        window[callbackName]=(data)=>{cleanup();resolve(data);};
+        script.onerror=()=>{cleanup();reject(new Error('Could not load the Google Sheets response. Check Apps Script deployment access.'));};
+        script.src=url+separator+'callback='+encodeURIComponent(callbackName)+'&_='+Date.now();
+        document.head.appendChild(script);
+      });
+    }
+
     async function postAndConfirmJourney(type,payload) {
       if(!sheetsWebhookUrl) throw new Error('Google Sheets is not connected on this device.');
       await fetch(sheetsWebhookUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type,payload})});
-      const response=await fetch(sheetsWebhookUrl,{cache:'no-store'});
-      const data=await response.json();
+      const data=await fetchSheetsJsonp(sheetsWebhookUrl);
       const id=String(payload.id||'');
       const norm=v=>String(v===undefined||v===null?'':v).trim().toLowerCase();
       const distance=Number(payload.distance||0).toFixed(2);
@@ -3145,8 +3164,7 @@
         return;
       }
       if(showAlert) alertCustom('Syncing with Cloud Database...');
-      fetch(sheetsWebhookUrl)
-        .then(res => res.json())
+      fetchSheetsJsonp(sheetsWebhookUrl)
         .then(data => {
           if(data.status === 'success') {
             if(Array.isArray(data.journeys)) {
