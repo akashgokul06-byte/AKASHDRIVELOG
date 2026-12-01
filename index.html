@@ -3399,6 +3399,10 @@
     }
     function show(){
       closeAll(pop);
+      // Always open on the current month, regardless of the last month viewed
+      // or the date currently selected in the input.
+      view=new Date();
+      view.setDate(1);
       render();
       pop.hidden=false;
       openPicker=pop;
