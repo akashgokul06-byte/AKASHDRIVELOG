@@ -366,7 +366,11 @@
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Date</label><input type="date" id="j-date" required class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" /></div>
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Vehicle Mode</label><select id="j-vehicle" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none"></select></div>
             <div class="sm:col-span-2"><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Trip / Route Name</label><input type="text" id="j-name" placeholder="e.g. Office Commute" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" /></div>
-            <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label class="flex items-center gap-3 cursor-pointer bg-[#06101c] border border-slate-700 rounded-xl p-3">
+                <input type="radio" name="j-local-drive-option" id="j-local-drive-standard" value="0" checked onchange="toggleLocalDrive()" class="w-5 h-5 accent-slate-400" />
+                <span class="flex-1"><strong class="block text-[11px] font-orbitron tracking-widest text-slate-300">STANDARD JOURNEY</strong><small class="block text-xs font-rajdhani text-slate-400 mt-1">Enter your own route and distance</small></span>
+              </label>
               <label class="flex items-center gap-3 cursor-pointer bg-gradient-to-r from-cyan-500/10 to-[#06101c] border border-cyan-400/40 rounded-xl p-3">
                 <input type="radio" name="j-local-drive-option" id="j-local-drive-half" value="0.5" onchange="toggleLocalDrive()" class="w-5 h-5 accent-cyan-400" />
                 <span class="flex-1"><strong class="block text-[11px] font-orbitron tracking-widest text-cyan-300">KBT QUICK HOP</strong><small class="block text-xs font-rajdhani text-slate-400 mt-1">Short village run · fixed 0.5 KM</small></span>
@@ -1483,6 +1487,7 @@
       const enabled = localDistance > 0;
       const tripNameInput = document.getElementById('j-name');
       if (enabled && tripNameInput) tripNameInput.value = localDistance === 0.5 ? 'KBT QUICK HOP' : 'KBT LOCAL LOOP';
+      if (!enabled && tripNameInput && ['KBT QUICK HOP', 'KBT LOCAL LOOP'].includes(tripNameInput.value.trim().toUpperCase())) tripNameInput.value = '';
       ['j-dist', 'j-start-odo', 'j-end-odo'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
