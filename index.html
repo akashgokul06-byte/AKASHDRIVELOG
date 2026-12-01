@@ -1403,7 +1403,7 @@
         if (index < 0) return alertCustom('Fleet vehicle not found.');
         const oldVehicle = { ...vehicles[index] };
         const oldName = oldVehicle.name;
-        const aliases = Array.isArray(oldVehicle.aliases) ? oldVehicle.aliases.slice() : [];
+        const aliases = [...(Array.isArray(oldVehicle.aliases) ? oldVehicle.aliases : []), ...legacyFleetAliases(oldVehicle)];
         if (oldName && normalizeVehicleName(oldName) !== normalizeVehicleName(name) &&
             !aliases.some(alias => normalizeVehicleName(alias) === normalizeVehicleName(oldName))) aliases.push(oldName);
         const updatedVehicle = { ...oldVehicle, name, aliases, category: cat, sublabel: sub, icon, interval };
@@ -1417,7 +1417,7 @@
         replaceVehicleName(maintLogs);
         replaceVehicleName(mileageCalculations);
         cloudActiveJourneys.forEach(row => {
-          if (String(row.vehicle || '').trim().toLocaleUpperCase() === String(oldName).trim().toLocaleUpperCase()) row.vehicle = name;
+          if (renamedKeys.includes(normalizeVehicleName(row.vehicle))) row.vehicle = name;
         });
         if (renamedKeys.includes(normalizeVehicleName(currentVehicle))) currentVehicle = name;
         localStorage.setItem('akash_journeys', JSON.stringify(journeys));
@@ -2303,6 +2303,11 @@
         ['KBT DRIVE', 'KBT QUICK HOP', 'KBT LOCAL LOOP', 'LOCAL TRIP', 'LOCAL DRIVE'].includes(name);
     }
 
+    function getLocalDriveName(j) {
+      const name = String(j?.tripName || '').trim().toUpperCase();
+      return name === 'KBT QUICK HOP' ? 'KBT QUICK HOP' : 'KBT LOCAL LOOP';
+    }
+
     // HISTORY — independent vehicle/year/month/date filters.
     function renderHistory(){
       const fv=document.getElementById('filter-vehicle')?.value||'all', fy=document.getElementById('filter-year')?.value||'all', fm=document.getElementById('filter-month')?.value||'all', fd=document.getElementById('filter-date')?.value||'', tb=document.getElementById('history-table-body');
@@ -2418,14 +2423,14 @@
       content.innerHTML = `
         <div><strong class="text-amber-400">Date:</strong> ${escapeJourneyDetail(formatJourneyDateDisplay(j.date))}</div>
         <div><strong class="text-amber-400">Vehicle:</strong> ${escapeJourneyDetail(getCurrentFleetDisplayName(j.vehicle))}</div>
-        <div class="break-words"><strong class="text-amber-400">Trip Name:</strong> ${escapeJourneyDetail(isLocal ? 'KBT DRIVE' : (j.tripName || 'N/A'))}</div>
+        <div class="break-words"><strong class="text-amber-400">Trip Name:</strong> ${escapeJourneyDetail(isLocal ? getLocalDriveName(j) : (j.tripName || 'N/A'))}</div>
         ${isLocal ? '' : `<div class="break-words"><strong class="text-amber-400">Start:</strong> ${escapeJourneyDetail(j.startPlace)}</div>`}
         ${stopsHtml}
         ${isLocal ? '' : `<div class="break-words"><strong class="text-amber-400">Destination:</strong> ${escapeJourneyDetail(j.destination)}</div>`}
         <div><strong class="text-amber-400">Total Distance:</strong> ${escapeJourneyDetail(j.distance)} KM</div>
         <div><strong class="text-amber-400">Start Odometer:</strong> ${escapeJourneyDetail(j.startOdo || 'Not Recorded')}</div>
         <div><strong class="text-amber-400">End Odometer:</strong> ${escapeJourneyDetail(j.endOdo || 'Not Recorded')}</div>
-        <div><strong class="text-amber-400">Journey Type:</strong> ${isLocalTripJourney(j) ? 'LOCAL TRIP' : (isRoundTripJourney(j.roundTrip) ? 'ROUND TRIP' : 'ONE WAY')}</div>
+        <div><strong class="text-amber-400">Journey Type:</strong> ${isLocalTripJourney(j) ? ((String(j.tripName||'').toUpperCase()==='KBT QUICK HOP' ? 'LOCAL 0.5 KM' : 'LOCAL 1 KM') + (isRoundTripJourney(j.roundTrip) ? ' · ROUND TRIP' : ' · ONE WAY')) : (isRoundTripJourney(j.roundTrip) ? 'ROUND TRIP' : 'ONE WAY')}</div>
       `;
       document.getElementById('modal-view-journey').classList.remove('hidden');
     }
