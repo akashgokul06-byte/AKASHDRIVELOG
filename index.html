@@ -63,8 +63,8 @@
     }
     /* The splash screen is a fixed, no-scroll viewport. Dashboard content
        remains naturally scrollable after the user enters the journey. */
-    html, body { width: 100%; max-width: 100%; overflow-x: hidden; margin: 0; }
-    body.splash-lock { height: 100vh; height: 100dvh; overflow: hidden !important; overscroll-behavior: none; position: fixed; inset: 0; }
+    html, body { width: 100%; max-width: 100%; overflow-x: clip; margin: 0 !important; background: #030712; }
+    body.splash-lock { height: 100vh; height: 100dvh; width: auto !important; overflow: hidden !important; overflow-x: clip !important; overscroll-behavior: none; position: fixed; top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important; margin: 0 !important; padding: 0 !important; background: #030712 !important; }\n    html:has(body.splash-lock) { overflow: hidden !important; background: #030712 !important; }\n    body.splash-lock::-webkit-scrollbar, html:has(body.splash-lock)::-webkit-scrollbar { display: none !important; width: 0 !important; }
     body.splash-lock #hero-section {
       position: fixed !important;
       inset: 0 !important;
