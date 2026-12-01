@@ -1383,19 +1383,19 @@
       return m?Number(m[1]):0;
     }
     function parseVoiceRoute(text) {
-      const raw=String(text||'').replace(/[.,]/g,' ').replace(/\\s+/g,' ').trim();
+      const raw=String(text||'').replace(/[.,]/g,' ').replace(/\s+/g,' ').trim();
       const lower=raw.toLowerCase();
-      const reached=lower.match(/\\b(?:reached|visited|arrived at|passed through)\\s+(.+?)(?=\\s+(?:next|now going|then going|change destination|destination to)\\b|$)/i);
-      const addNext=lower.match(/\\b(?:add|next stop is|going to)\\s+(.+?)(?:\\s+as (?:my )?(?:next )?stop)?$/i);
+      const reached=lower.match(/\b(?:reached|visited|arrived at|passed through)\s+(.+?)(?=\s+(?:next|now going|then going|change destination|destination to)\b|$)/i);
+      const addNext=lower.match(/\b(?:add|next stop is|going to)\s+(.+?)(?:\s+as (?:my )?(?:next )?stop)?$/i);
       let from='',to='',via='',stops=[];
-      if(reached) stops=reached[1].split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean);
-      else if(addNext&&!/\\bfrom\\b/.test(lower)) stops=addNext[1].replace(/\\s+as (?:my )?(?:next )?stop$/i,'').split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean);
+      if(reached) stops=reached[1].split(/\s*,\s*|\s+and\s+/i).map(x=>x.trim()).filter(Boolean);
+      else if(addNext&&!/\bfrom\b/.test(lower)) stops=addNext[1].replace(/\s+as (?:my )?(?:next )?stop$/i,'').split(/\s*,\s*|\s+and\s+/i).map(x=>x.trim()).filter(Boolean);
       else {
         const fromAt=lower.indexOf('from '),base=fromAt>=0?raw.slice(fromAt+5):raw,lowBase=base.toLowerCase();
-        const viaMatch=lowBase.match(/\\s+(?:via|through)\\s+/),toMatches=[...lowBase.matchAll(/\\s+to\\s+/g)],lastTo=toMatches.length?toMatches[toMatches.length-1]:null;
-        if(viaMatch&&lastTo&&lastTo.index>viaMatch.index){from=base.slice(0,viaMatch.index).trim();via=base.slice(viaMatch.index+viaMatch[0].length,lastTo.index).trim();to=base.slice(lastTo.index+lastTo[0].length).replace(/\\s+(?:starting|start odometer|odometer).*$/i,'').trim();}
-        else if(lastTo){from=base.slice(0,lastTo.index).trim();to=base.slice(lastTo.index+lastTo[0].length).replace(/\\s+(?:starting|start odometer|odometer).*$/i,'').trim();}
-        stops=via?via.split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean):[];
+        const viaMatch=lowBase.match(/\s+(?:via|through)\s+/),toMatches=[...lowBase.matchAll(/\s+to\s+/g)],lastTo=toMatches.length?toMatches[toMatches.length-1]:null;
+        if(viaMatch&&lastTo&&lastTo.index>viaMatch.index){from=base.slice(0,viaMatch.index).trim();via=base.slice(viaMatch.index+viaMatch[0].length,lastTo.index).trim();to=base.slice(lastTo.index+lastTo[0].length).replace(/\s+(?:starting|start odometer|odometer).*$/i,'').trim();}
+        else if(lastTo){from=base.slice(0,lastTo.index).trim();to=base.slice(lastTo.index+lastTo[0].length).replace(/\s+(?:starting|start odometer|odometer).*$/i,'').trim();}
+        stops=via?via.split(/\s*,\s*|\s+and\s+/i).map(x=>x.trim()).filter(Boolean):[];
       }
       return {from,to,stops,odo:extractOdometerReading(raw),kind:reached?'visited':(addNext&&!from?'add':'route')};
     }
