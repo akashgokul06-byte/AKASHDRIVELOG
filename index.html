@@ -1387,51 +1387,46 @@
       const vehicle=detectVehicleFromSpeech(vehicleText)||String(vehicleText||'').trim();
       const tripName=String(tripText||'').trim().replace(/[.]/g,'')||'Untitled Trip';
       const startOdo=extractOdometerReading(odoText);
-      if(!vehicle||!startOdo){alertCustom('Please check the vehicle and starting odometer.');return;}
-      const selectedVehicle=detectVehicleFromSpeech(vehicle)||vehicle;
-      const draft={id:String(Date.now()),date:document.getElementById('j-date').value,vehicle:selectedVehicle,tripName,startPlace:'',destination:'',stops:[],startOdo,startedAt:new Date().toISOString()};
-      document.getElementById('j-vehicle').value=chooseVehicleFromSpeech(selectedVehicle)||document.getElementById('j-vehicle').value;
-      document.getElementById('j-name').value=draft.tripName;
-      document.getElementById('j-start-odo').value=startOdo;
+      if(!vehicle){setJourneyListeningUI(false,'Vehicle not recognized. Please include “Vehicle car” or your vehicle name.');return;}
+      if(!startOdo){setJourneyListeningUI(false,'Starting odometer not recognized. Please say the reading, for example “nine zero nine three six”.');return;}
+      const vehicleSelect=document.getElementById('j-vehicle');
+      const vehicleValue=chooseVehicleFromSpeech(vehicle);
+      if(vehicleSelect&&vehicleValue)vehicleSelect.value=vehicleValue;
+      const nameField=document.getElementById('j-name');
+      const odoField=document.getElementById('j-start-odo');
+      const endField=document.getElementById('j-end-odo');
+      if(nameField)nameField.value=tripName;
+      if(odoField)odoField.value=String(startOdo);
+      if(endField)endField.value='';
+      if(typeof updateJourneyDistancePreview==='function')updateJourneyDistancePreview();
       const st=document.getElementById('voice-journey-status');
-      if(st)st.textContent='PLEASE REVIEW BEFORE SAVING · Vehicle: '+draft.vehicle+' · Trip: '+draft.tripName+' · Starting KM: '+startOdo.toLocaleString('en-IN');
-      const summary='Vehicle: '+draft.vehicle+'\\nTrip name: '+draft.tripName+'\\nStarting odometer: '+startOdo.toLocaleString('en-IN')+' km\\nRoute: To be added during the journey';
-      if(!confirm('Confirm START JOURNEY?\\n\\n'+summary))return;
-      if(!sheetsWebhookUrl){alertCustom('Connect Google Sheets before starting a trip.');return;}
-      fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_start',payload:draft})})
-        .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
-        .then(data=>{const saved=Array.isArray(data.activeJourneys)?data.activeJourneys.find(t=>String(t.id)===String(draft.id)):data.activeJourney;if(data.status!=='success'||!saved)throw new Error('Cloud did not confirm this new trip.');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[saved];cloudActiveJourney=saved;localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));restoreActiveJourney(saved);alertCustom('New trip started and saved. Earlier unclosed trips are preserved.');})
-        .catch(err=>{console.error(err);alertCustom('Cloud save was not confirmed. Trip was not started.');});
+      if(st)st.textContent='FIELDS FILLED — Vehicle: '+vehicle+' · Trip: '+tripName+' · Starting odometer: '+startOdo.toLocaleString('en-IN')+' km. Review the fields, then tap SAVE JOURNEY.';
+      const summary='Vehicle: '+vehicle+'\nTrip name: '+tripName+'\nStarting odometer: '+startOdo.toLocaleString('en-IN')+' km';
+      alertCustom('Voice details filled in the form. Please review them and tap SAVE JOURNEY.');
     }
     function parseSingleSentenceStartJourney(spoken) {
       const raw=String(spoken||'').replace(/,/g,' ').replace(/[.]/g,' ').replace(/\s+/g,' ').trim();
-      const vehicle=detectVehicleFromSpeech(raw);
+      const lower=raw.toLowerCase();
+      const vehicle=detectVehicleFromSpeech(raw)||((/\bcar\b/i.test(raw))?'Car':(/\bactiva\b/i.test(raw))?'Activa':(/\bbike\b/i.test(raw))?'Bike':'');
       const digitWords={zero:'0',oh:'0',one:'1',two:'2',three:'3',four:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9'};
       let startOdo=0;
       const numeric=raw.match(/\b\d[\d,]{3,6}\b/);
-      if(numeric) startOdo=Number(numeric[0].replace(/,/g,''));
+      if(numeric)startOdo=Number(numeric[0].replace(/,/g,''));
       if(!startOdo){
-        const spokenDigits=raw.match(/\b(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)(?:[\s-]+(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)){3,6}\b/i);
-        if(spokenDigits){
-          const digits=spokenDigits[0].toLowerCase().split(/[\s-]+/).map(w=>digitWords[w]).join('');
-          if(digits.length>=4&&digits.length<=7)startOdo=Number(digits);
-        }
+        const words=lower.match(/\b(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)(?:[\s-]+(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)){3,6}\b/);
+        if(words){const digits=words[0].split(/[\s-]+/).map(w=>digitWords[w]).join('');if(digits.length>=4&&digits.length<=7)startOdo=Number(digits);}
       }
       if(!vehicle||!startOdo)return null;
       let tripName='';
-      const labelled=raw.match(/\btrip\s*name\s+(.+?)(?=\s+\b(?:starting|start)\s+(?:kilo?meters?|km|odometer)|$)/i);
-      if(labelled) tripName=labelled[1].trim();
+      const tripMatch=raw.match(/\btrip\s*name\s+(.+?)(?=\s+\b(?:starting|start)\s+(?:kilometers?|kilometres?|km|odometer)|$)/i);
+      if(tripMatch)tripName=tripMatch[1].trim();
       else {
-        tripName=raw;
-        ['car mode','other bike','motorcycle','scooter','activa','unicorn','bike','car'].forEach(word=>{
-          tripName=tripName.replace(new RegExp('\\b'+word+'\\b','ig'),' ');
-        });
-        tripName=tripName.replace(/\b\d{4,7}\b/g,' ')
+        tripName=raw.replace(/\b(?:vehicle|trip|name|starting|start|odometer|kilometers?|kilometres?|km)\b/ig,' ')
+          .replace(/\b(?:car|activa|bike|scooter|motorcycle)\b/ig,' ')
+          .replace(/\b\d{4,7}\b/g,' ')
           .replace(/\b(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b/ig,' ')
-          .replace(/\b(?:km|kms|kilometers?|kilometres?|odometer|reading|vehicle|trip|name|starting|start)\b/ig,' ')
           .replace(/\s+/g,' ').trim();
       }
-      tripName=tripName.replace(/^\s*(?:is|as)\s+/i,'').replace(/[,:-]+$/g,'').trim();
       return {vehicle,tripName:tripName||'Untitled Trip',startOdo};
     }
     function startJourneyByVoice() {
