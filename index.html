@@ -833,6 +833,9 @@
     }
 
     function initApp() {
+      // Refresh every vehicle dropdown after cloud fleet data or a fleet rename.
+      // This keeps History filters aligned with the current fleet list.
+      renderFuelMaintDropdowns();
       renderVehicleSelectors();
       renderStats();
       renderDashboard();
@@ -945,12 +948,26 @@
     }
     // Stable fleet identity: retain previous names as aliases so old journeys
     // remain attached to the same vehicle after any future rename.
+    function legacyFleetAliases(vehicle) {
+      const id = String(vehicle && vehicle.id || '').trim().toLowerCase();
+      const defaults = {
+        car: ['CAR MODE', 'CAR'],
+        unicorn: ['UNICORN'],
+        activa: ['ACTIVA'],
+        other_bike: ['OTHER BIKE']
+      };
+      return defaults[id] || [];
+    }
     function vehicleMatchesJourney(vehicle, journeyVehicleName) {
       if (!vehicle) return false;
       const key = normalizeVehicleName(journeyVehicleName);
       if (!key) return false;
       if (key === normalizeVehicleName(vehicle.name)) return true;
-      return Array.isArray(vehicle.aliases) && vehicle.aliases.some(alias => normalizeVehicleName(alias) === key);
+      const aliases = [
+        ...(Array.isArray(vehicle.aliases) ? vehicle.aliases : []),
+        ...legacyFleetAliases(vehicle)
+      ];
+      return aliases.some(alias => normalizeVehicleName(alias) === key);
     }
     function getFleetVehicleForJourney(journeyVehicleName) {
       return vehicles.find(vehicle => vehicleMatchesJourney(vehicle, journeyVehicleName)) || null;
