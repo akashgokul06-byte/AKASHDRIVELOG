@@ -3168,23 +3168,26 @@
         .then(data => {
           if(data.status === 'success') {
             if(Array.isArray(data.journeys)) {
-              // Preserve device-only records before replacing local history with cloud history.
-              // This protects journeys created offline or whose upload previously failed.
+              // Preserve and merge device-only journeys on EVERY sync, even when
+              // local and cloud record counts happen to be equal.
               const localBeforeCloud = (()=>{try{return JSON.parse(localStorage.getItem('akash_journeys')||'[]')}catch(e){return []}})();
-              if(Array.isArray(localBeforeCloud) && localBeforeCloud.length > data.journeys.length) {
-                localStorage.setItem('akash_journeys_precloud_recovery',JSON.stringify(localBeforeCloud));
-                const journeySignature = j => [j.date||'',String(j.vehicle||'').trim().toLowerCase(),String(j.tripName||'').trim().toLowerCase(),Number(j.distance||0).toFixed(2),String(j.startOdo||''),String(j.endOdo||'')].join('|');
-                const cloudSignatures = new Set(data.journeys.map(journeySignature));
+              const journeySignature = j => [j.date||'',String(j.vehicle||'Car Mode').trim().toLowerCase(),String(j.tripName||'').trim().toLowerCase(),Number(j.distance||0).toFixed(2),String(j.startOdo||''),String(j.endOdo||'')].join('|');
+              const cloudSignatures = new Set(data.journeys.map(journeySignature));
+              const localOnly = [];
+              if(Array.isArray(localBeforeCloud)) {
                 localBeforeCloud.forEach(localJourney => {
-                  if(!cloudSignatures.has(journeySignature(localJourney))) {
+                  const sig=journeySignature(localJourney);
+                  if(!cloudSignatures.has(sig)) {
+                    localOnly.push(localJourney);
                     try { storePendingJourneySync({type:'journey',payload:localJourney}); }
                     catch(recoveryError) { console.warn('Could not queue local-only journey for recovery:',recoveryError); }
                   }
                 });
               }
-              journeys = data.journeys.slice().sort(compareJourneysNewestFirst);
-              if(getPendingJourneySyncs().length) flushPendingJourneySyncs();
+              if(localOnly.length) localStorage.setItem('akash_journeys_precloud_recovery',JSON.stringify(localBeforeCloud));
+              journeys = data.journeys.concat(localOnly).sort(compareJourneysNewestFirst);
               localStorage.setItem('akash_journeys', JSON.stringify(journeys));
+              if(getPendingJourneySyncs().length) flushPendingJourneySyncs();
             }
             if(Array.isArray(data.activeJourneys)) {
               cloudActiveJourneys=data.activeJourneys;
@@ -3243,8 +3246,9 @@
           }
         })
         .catch(err => {
-          if(showAlert) alertCustom('Cloud Sync failed. Please verify your Web App URL.');
-          console.error(err);
+          const detail = err && err.message ? err.message : String(err || 'Unknown connection error');
+          if(showAlert) alertCustom('Cloud Sync failed: ' + detail);
+          console.error('DriveLog cloud sync failed:',err);
         });
     }
 
