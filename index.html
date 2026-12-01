@@ -1274,9 +1274,13 @@
       const direct = Number(document.getElementById('j-dist').value);
       const startOdo = Number(document.getElementById('j-start-odo').value);
       const endOdo = Number(document.getElementById('j-end-odo').value);
-      let baseDistance = direct > 0 ? direct : ((endOdo > startOdo && startOdo >= 0) ? endOdo - startOdo : 0);
+      const hasOdometerRange = endOdo > startOdo && startOdo >= 0;
+      let baseDistance = direct > 0 ? direct : (hasOdometerRange ? endOdo - startOdo : 0);
       const roundTrip = document.getElementById('j-round-trip').checked;
-      return { baseDistance, distance: roundTrip ? baseDistance * 2 : baseDistance, roundTrip };
+      // Odometer difference already measures the complete driven distance,
+      // including the return leg. Only double manually entered one-way KM.
+      const distance = hasOdometerRange && direct <= 0 ? baseDistance : (roundTrip ? baseDistance * 2 : baseDistance);
+      return { baseDistance, distance, roundTrip };
     }
 
     function updateJourneyDistancePreview() {
@@ -1441,12 +1445,17 @@
       const raw = String(text || '').replace(/,/g, '');
       const numeric = raw.match(/\b(\d{4,7})(?:\s*(?:km|kilomet(?:er|re)s?))?\b/i);
       if (numeric) return Number(numeric[1]);
-      const spoken = parseSpokenOdometerNumber_(raw);
+      // Isolate the reading after common dictation labels so words such as
+      // "closing odometer" do not contaminate number-word conversion.
+      const labelled = raw.match(/(?:closing|ending|end|final|starting|start)\s+(?:the\s+)?(?:odometer|reading|km|kilometers?|kilometres?)\s*(?:is|as|of)?\s*(.+)$/i)
+        || raw.match(/(?:odometer|reading)\s*(?:is|as|of)?\s*(.+)$/i);
+      const candidate = labelled ? labelled[1] : raw;
+      const spoken = parseSpokenOdometerNumber_(candidate);
       return spoken >= 1000 && spoken <= 9999999 ? spoken : 0;
     }
     function parseVoiceRoute(text) {
       // Keep commas: they are useful separators when speech recognition lists VIA stops.
-      const raw=String(text||'').replace(/[.]/g,' ').replace(/\s+/g,' ').trim();
+      const raw=String(text||'').replace(/\b(?:round\s*trip|return\s*trip|both\s*ways|go\s+and\s+return)\b/ig,' ').replace(/[.]/g,' ').replace(/\s+/g,' ').trim();
       const lower=raw.toLowerCase();
       const reached=lower.match(/\b(?:reached|visited|arrived at|passed through)\s+(.+?)(?=\s+(?:next|now going|then going|change destination|destination to)\b|$)/i);
       const change=raw.match(/\bchange\s+(?:my\s+)?destination\s+to\s+(.+)$/i);
@@ -1658,11 +1667,12 @@
         const spokenVehicle=detectVehicleFromSpeech(spoken);
         const routeUpdate=parseVoiceRoute(spoken);
         const endOdo=extractOdometerReading(spoken);
+        const voiceRoundTrip=/\b(?:round\s*trip|return\s*trip|both\s*ways|go\s+and\s+return)\b/i.test(spoken);
         if(!endOdo){alertCustom('I could not identify the ending odometer. Please say the number followed by kilometers.');return;}
         const startOdo=Number(draft.startOdo)||0;
         if(endOdo<=startOdo){alertCustom('Ending odometer must be greater than the starting reading. Please check it.');return;}
         const distance=Number((endOdo-startOdo).toFixed(1));
-        let finalDraft={...draft,vehicle:spokenVehicle?chooseVehicleFromSpeech(spokenVehicle):draft.vehicle,startPlace:routeUpdate.from?routeUpdate.from.toLocaleUpperCase():draft.startPlace,destination:routeUpdate.to?routeUpdate.to.toLocaleUpperCase():draft.destination,stops:routeUpdate.stops.length?routeUpdate.stops.map(x=>String(x).toLocaleUpperCase()):draft.stops};
+        let finalDraft={...draft,vehicle:spokenVehicle?chooseVehicleFromSpeech(spokenVehicle):draft.vehicle,startPlace:routeUpdate.from?routeUpdate.from.toLocaleUpperCase():draft.startPlace,destination:routeUpdate.to?routeUpdate.to.toLocaleUpperCase():draft.destination,stops:routeUpdate.stops.length?routeUpdate.stops.map(x=>String(x).toLocaleUpperCase()):draft.stops,roundTrip:voiceRoundTrip||!!draft.roundTrip};
         document.getElementById('j-vehicle').value=chooseVehicleFromSpeech(finalDraft.vehicle)||document.getElementById('j-vehicle').value;
         document.getElementById('j-start').value=finalDraft.startPlace||'';
         document.getElementById('j-dest').value=finalDraft.destination||'';
@@ -1688,7 +1698,7 @@
         document.getElementById('j-end-odo').value=endOdo;
         document.getElementById('j-dist').value='';
         calcStops=Array.isArray(finalDraft.stops)?finalDraft.stops:[];
-        document.getElementById('j-round-trip').checked=false;
+        document.getElementById('j-round-trip').checked=!!finalDraft.roundTrip;
         updateJourneyDistancePreview();
           const form=document.querySelector('form[onsubmit="handleJourneySubmit(event)"]');
           if(form)form.requestSubmit();
@@ -1729,6 +1739,7 @@
       }
       const newJ = {
         id: Date.now(),
+        loggedAt: new Date().toISOString(),
         date: document.getElementById('j-date').value,
         vehicle: document.getElementById('j-vehicle').value,
         tripName: calc.localDrive
@@ -2121,10 +2132,11 @@
       const bLogged = Date.parse(b.loggedAt || b.createdAt || b.timestamp || b.startedAt || '') || 0;
       if (aLogged !== bLogged) return bLogged - aLogged;
 
-      // Local records use Date.now() IDs, so descending IDs put latest first.
+      // IDs are generated with Date.now() when a trip is saved. Use them
+      // before sheet row fallbacks whenever available for same-day ordering.
       const aId = Number(a.id) || 0;
       const bId = Number(b.id) || 0;
-      if (aId !== bId) return bId - aId;
+      if (aId && bId && aId !== bId) return bId - aId;
       return 0;
     }
 
