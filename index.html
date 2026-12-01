@@ -544,9 +544,24 @@
           <div class="bg-[#091524] border border-[#17334a] rounded-2xl p-4"><div class="text-[10px] font-orbitron text-slate-400">AVERAGE PER TRIP</div><div id="analytics-average-trip" class="font-orbitron text-xl sm:text-2xl font-black text-emerald-300 mt-2">0.00 KM</div></div>
           <div class="bg-[#091524] border border-[#17334a] rounded-2xl p-4"><div class="text-[10px] font-orbitron text-slate-400">MOST USED FLEET</div><div id="analytics-top-fleet" class="font-orbitron text-base sm:text-lg font-black text-rose-300 mt-2">—</div></div>
         </div>
-        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          <div class="bg-[#091524] border border-[#132840] p-5 sm:p-6 rounded-2xl shadow-xl"><h3 class="font-orbitron text-sm font-bold text-amber-400 mb-4">KM BY VEHICLE — COMPARISON</h3><canvas id="chart-distance" height="250"></canvas></div>
-          <div class="bg-[#091524] border border-[#132840] p-5 sm:p-6 rounded-2xl shadow-xl"><h3 class="font-orbitron text-sm font-bold text-cyan-400 mb-4">MONTHLY KM TREND</h3><canvas id="chart-monthly" height="250"></canvas></div>
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-stretch">
+          <div class="bg-[#091524] border border-[#132840] p-4 sm:p-5 rounded-2xl shadow-xl min-w-0">
+            <div class="flex items-center justify-between gap-2 mb-3"><h3 class="font-orbitron text-sm font-bold text-amber-400">KM BY FLEET</h3><span class="text-[10px] text-slate-500 font-rajdhani">HORIZONTAL COMPARISON</span></div>
+            <div class="relative h-[260px] sm:h-[300px] w-full"><canvas id="chart-distance"></canvas></div>
+          </div>
+          <div class="bg-[#091524] border border-[#132840] p-4 sm:p-5 rounded-2xl shadow-xl min-w-0">
+            <div class="flex items-center justify-between gap-2 mb-3"><h3 class="font-orbitron text-sm font-bold text-cyan-400">MONTHLY KM TREND</h3><span class="text-[10px] text-slate-500 font-rajdhani">DISTANCE OVER TIME</span></div>
+            <div class="relative h-[260px] sm:h-[300px] w-full"><canvas id="chart-monthly"></canvas></div>
+          </div>
+        </div>
+        <div class="bg-[#091524] border border-[#132840] p-4 sm:p-5 rounded-2xl shadow-xl overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h3 class="font-orbitron text-sm font-bold text-amber-400">FLEET PERFORMANCE SUMMARY</h3><span class="text-[10px] text-slate-500 font-rajdhani">TOTAL DISTANCE AND TRIP COUNT</span></div>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[520px] text-left text-xs">
+              <thead class="text-slate-400 border-b border-[#1b344c]"><tr><th class="py-3 px-2">FLEET</th><th class="py-3 px-2 text-right">TOTAL KM</th><th class="py-3 px-2 text-right">TRIPS</th><th class="py-3 px-2 text-right">AVG / TRIP</th><th class="py-3 px-2 text-right">DISTANCE SHARE</th></tr></thead>
+              <tbody id="analytics-fleet-summary" class="text-slate-200 divide-y divide-[#132840]"><tr><td colspan="5" class="py-4 text-center text-slate-500">NO JOURNEY DATA</td></tr></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -1095,6 +1110,27 @@
       setText('analytics-top-fleet',topFleet&&topFleet.km>0?topFleet.name:'—');
 
       const activeFleet=fleetTotals.filter(v=>v.km>0).sort((a,b)=>b.km-a.km);
+      const summaryBody=document.getElementById('analytics-fleet-summary');
+      if(summaryBody){
+        summaryBody.replaceChildren();
+        if(!fleetTotals.length){
+          const tr=document.createElement('tr'),td=document.createElement('td');
+          td.colSpan=5;td.className='py-4 text-center text-slate-500';td.textContent='NO FLEET DATA';tr.appendChild(td);summaryBody.appendChild(tr);
+        } else {
+          fleetTotals.slice().sort((a,b)=>b.km-a.km).forEach(v=>{
+            const tr=document.createElement('tr');
+            const values=[
+              {value:v.name,align:'text-left font-bold text-cyan-200'},
+              {value:Number(v.km).toFixed(2)+' KM',align:'text-right text-cyan-300 font-bold'},
+              {value:String(v.trips),align:'text-right text-amber-300'},
+              {value:(v.trips?(v.km/v.trips):0).toFixed(2)+' KM',align:'text-right'},
+              {value:(totalKm?(v.km/totalKm*100):0).toFixed(1)+'%',align:'text-right text-emerald-300'}
+            ];
+            values.forEach(item=>{const td=document.createElement('td');td.className='py-3 px-2 '+item.align;td.textContent=item.value;tr.appendChild(td);});
+            summaryBody.appendChild(tr);
+          });
+        }
+      }
       if(chartDistInstance)chartDistInstance.destroy();
       chartDistInstance=new Chart(ctxDist,{
         type:'bar',
