@@ -3,7 +3,8 @@ const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
-  "./icons/drivelog-icon.svg"
+  "./icons/drivelog-icon.svg",
+  "./assets/drivelog-mobile-hero.jpg"
 ];
 
 self.addEventListener("install", event => {
