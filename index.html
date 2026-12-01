@@ -1642,7 +1642,8 @@
         const status=document.getElementById('voice-journey-status');if(status)status.textContent='ROUTE READY FOR EDITING · CHECK EACH TOWN NAME BEFORE SAVING.';
         const edited=await showRouteEditor('EDIT RECOGNISED TOWN NAMES',initial);
         if(!edited)return;
-        const updated={...draft,startPlace:edited.from,destination:edited.to,stops:edited.stops,tripName:String(draft.tripName||'').toLocaleUpperCase()};
+        const voiceRoundTrip=/\b(?:round\s*trip|return\s*trip|both\s*ways|go\s+and\s+return)\b/i.test(spoken);
+        const updated={...draft,startPlace:edited.from,destination:edited.to,stops:edited.stops,tripName:String(draft.tripName||'').toLocaleUpperCase(),roundTrip:voiceRoundTrip||!!draft.roundTrip};
         document.getElementById('j-start').value=updated.startPlace||'';
         document.getElementById('j-dest').value=updated.destination||'';
         document.getElementById('j-name').value=updated.tripName||'';
@@ -2122,21 +2123,20 @@
       const dateDifference = getJourneySortValue(b.date) - getJourneySortValue(a.date);
       if (dateDifference) return dateDifference;
 
-      // Google Sheets row numbers increase as trips are appended; for same-day
-      // trips, the greatest row is therefore the most recently saved record.
-      const aRow = Number(a.rowIndex || a.row || 0);
-      const bRow = Number(b.rowIndex || b.row || 0);
-      if (aRow && bRow && aRow !== bRow) return bRow - aRow;
-
       const aLogged = Date.parse(a.loggedAt || a.createdAt || a.timestamp || a.startedAt || '') || 0;
       const bLogged = Date.parse(b.loggedAt || b.createdAt || b.timestamp || b.startedAt || '') || 0;
       if (aLogged !== bLogged) return bLogged - aLogged;
 
-      // IDs are generated with Date.now() when a trip is saved. Use them
-      // before sheet row fallbacks whenever available for same-day ordering.
+      // Journey IDs are Date.now() values; descending IDs reliably put the
+      // latest saved trip first when multiple trips share the same date.
       const aId = Number(a.id) || 0;
       const bId = Number(b.id) || 0;
       if (aId && bId && aId !== bId) return bId - aId;
+
+      // Fallback for legacy records that do not have timestamp-like IDs.
+      const aRow = Number(a.rowIndex || a.row || 0);
+      const bRow = Number(b.rowIndex || b.row || 0);
+      if (aRow && bRow && aRow !== bRow) return bRow - aRow;
       return 0;
     }
 
