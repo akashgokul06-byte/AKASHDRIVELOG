@@ -1020,6 +1020,8 @@
       renderStats();
       renderDashboard();
       renderFuelMaintDropdowns();
+      fmPopulateFleet();
+      if(activeTab === 'fuel') renderFuelMaintenanceAnalytics();
       renderTyreReminders();
       renderVaults();
       renderHistory();
