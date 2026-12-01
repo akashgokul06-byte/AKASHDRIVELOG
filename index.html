@@ -1383,6 +1383,7 @@
       if(route){from=route[1].trim();to=route[2].trim();}
       return {from,to,stops:viaMatch?viaMatch[1].split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean):[],odo};
     }
+    let pendingVoiceStartDraft = null;
     function buildAndSaveVoiceStartJourney(vehicleText,tripText,odoText) {
       const vehicle=detectVehicleFromSpeech(vehicleText)||String(vehicleText||'').trim();
       const tripName=String(tripText||'').trim().replace(/[.]/g,'')||'Untitled Trip';
@@ -1401,8 +1402,8 @@
       if(typeof updateJourneyDistancePreview==='function')updateJourneyDistancePreview();
       const st=document.getElementById('voice-journey-status');
       if(st)st.textContent='FIELDS FILLED — Vehicle: '+vehicle+' · Trip: '+tripName+' · Starting odometer: '+startOdo.toLocaleString('en-IN')+' km. Review the fields, then tap SAVE JOURNEY.';
-      const summary='Vehicle: '+vehicle+'\nTrip name: '+tripName+'\nStarting odometer: '+startOdo.toLocaleString('en-IN')+' km';
-      alertCustom('Voice details filled in the form. Please review them and tap SAVE JOURNEY.');
+      pendingVoiceStartDraft={id:String(Date.now()),date:document.getElementById('j-date').value,vehicle:vehicleValue||vehicle,tripName,startPlace:'',destination:'',stops:[],startOdo,startedAt:new Date().toISOString()};
+      alertCustom('Voice details filled in the form. Tap SAVE JOURNEY to save this as an OPEN trip.');
     }
     function parseSingleSentenceStartJourney(spoken) {
       const raw=String(spoken||'').replace(/,/g,' ').replace(/[.]/g,' ').replace(/\s+/g,' ').trim();
@@ -1506,6 +1507,26 @@
 
     async function handleJourneySubmit(e) {
       e.preventDefault();
+      if(pendingVoiceStartDraft) {
+        const draft=pendingVoiceStartDraft;
+        if(!sheetsWebhookUrl){alertCustom('Connect Google Sheets before starting a trip.');return;}
+        if(!confirm('Start this journey and keep it open?\n\nVehicle: '+draft.vehicle+'\nTrip: '+draft.tripName+'\nStarting odometer: '+draft.startOdo+' km'))return;
+        pendingVoiceStartDraft=null;
+        fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_start',payload:draft})})
+          .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
+          .then(data=>{
+            const saved=Array.isArray(data.activeJourneys)?data.activeJourneys.find(t=>String(t.id)===String(draft.id)):data.activeJourney;
+            if(data.status!=='success'||!saved)throw new Error('Cloud did not confirm the open trip.');
+            cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[saved];
+            cloudActiveJourney=saved;
+            localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));
+            localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));
+            restoreActiveJourney(saved);
+            alertCustom('Journey started and saved as an OPEN trip. Add route updates or close it when finished.');
+          })
+          .catch(err=>{console.error(err);pendingVoiceStartDraft=draft;alertCustom('Google Sheets did not confirm the new open trip. Please check Sync Cloud before retrying.');});
+        return;
+      }
       const calc = getJourneyDistance();
       if(calc.baseDistance <= 0) {
         alertCustom('Please enter Total Distance, or valid Start and End Odometer readings.');
