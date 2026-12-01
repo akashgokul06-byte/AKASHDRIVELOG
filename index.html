@@ -1448,7 +1448,8 @@
       // Isolate the reading after common dictation labels so words such as
       // "closing odometer" do not contaminate number-word conversion.
       const labelled = raw.match(/(?:closing|ending|end|final|starting|start)\s+(?:the\s+)?(?:odometer|reading|km|kilometers?|kilometres?)\s*(?:is|as|of)?\s*(.+)$/i)
-        || raw.match(/(?:odometer|reading)\s*(?:is|as|of)?\s*(.+)$/i);
+        || raw.match(/(?:odometer|reading)\s*(?:is|as|of)?\s*(.+)$/i)
+        || raw.match(/(.+?)\s+(?:as\s+)?(?:closing|ending|end|final)\s+(?:the\s+)?(?:odometer|reading)\b/i);
       const candidate = labelled ? labelled[1] : raw;
       const spoken = parseSpokenOdometerNumber_(candidate);
       return spoken >= 1000 && spoken <= 9999999 ? spoken : 0;
