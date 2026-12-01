@@ -1101,6 +1101,7 @@
         activeBtn.className = "px-2.5 py-1.5 rounded-lg text-xs font-rajdhani font-bold uppercase transition-all bg-amber-500 text-black shadow-md";
       }
       if(tabId === 'analytics') renderAnalyticsCharts();
+      if(tabId === 'fuel') { fmPopulateFleet(); renderFuelMaintenanceAnalytics(); }
       if(tabId === 'dashboard' && document.getElementById('route-planner-toggle')?.checked) {
         initMaps();
       }
@@ -2530,6 +2531,53 @@
       alertCustom('Maintenance & service interval reminder saved successfully!');
     }
 
+
+    // FUEL, MAINTENANCE & TOTAL OWNERSHIP COST ANALYTICS
+    let fmCharts = {};
+    let fmHistoryView = 'fuel';
+    function fmMoney(n){return '₹'+(Number(n)||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});}
+    function fmDate(value){return getJourneyDateParts(value).iso||'';}
+    function fmVehicleMatch(selected,name){if(!selected||selected==='all')return true;const v=vehicles.find(x=>String(x.id)===String(selected));return v?vehicleMatchesJourney(v,name):normalizeVehicleName(name)===normalizeVehicleName(selected);}
+    function fmFiltered(list){const fleet=document.getElementById('fm-filter-vehicle')?.value||'all',from=document.getElementById('fm-filter-from')?.value||'',to=document.getElementById('fm-filter-to')?.value||'';return (Array.isArray(list)?list:[]).filter(x=>{const d=fmDate(x.date);return fmVehicleMatch(fleet,x.vehicle)&&(!from||(d&&d>=from))&&(!to||(d&&d<=to));});}
+    function fmPopulateFleet(){const el=document.getElementById('fm-filter-vehicle');if(!el)return;const cur=el.value||'all';el.innerHTML='<option value="all">ALL VEHICLES</option>'+vehicles.map(v=>'<option value="'+escapeAnalyticsHtml(v.id)+'">'+escapeAnalyticsHtml(String(v.name||'').toUpperCase())+'</option>').join('');el.value=[...el.options].some(o=>o.value===cur)?cur:'all';}
+    function clearFuelMaintenanceFilters(){['fm-filter-from','fm-filter-to'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});const v=document.getElementById('fm-filter-vehicle');if(v)v.value='all';renderFuelMaintenanceAnalytics();}
+    function setFuelMaintHistoryView(view){fmHistoryView=view==='maintenance'?'maintenance':'fuel';document.getElementById('fm-fuel-history-wrap')?.classList.toggle('hidden',fmHistoryView!=='fuel');document.getElementById('fm-maint-history-wrap')?.classList.toggle('hidden',fmHistoryView!=='maintenance');const fb=document.getElementById('fm-history-fuel-btn'),mb=document.getElementById('fm-history-maint-btn');if(fb)fb.className=fmHistoryView==='fuel'?'rounded-lg bg-amber-400 px-3 py-2 text-[10px] font-bold text-black':'rounded-lg bg-slate-800 px-3 py-2 text-[10px] font-bold text-slate-300';if(mb)mb.className=fmHistoryView==='maintenance'?'rounded-lg bg-cyan-400 px-3 py-2 text-[10px] font-bold text-black':'rounded-lg bg-slate-800 px-3 py-2 text-[10px] font-bold text-slate-300';}
+    function fmChart(id,config){const canvas=document.getElementById(id);if(!canvas||typeof Chart==='undefined')return;if(fmCharts[id])fmCharts[id].destroy();fmCharts[id]=new Chart(canvas.getContext('2d'),config);}
+    function renderFuelMaintenanceAnalytics(){
+      const fuel=fmFiltered(fuelLogs),maint=fmFiltered(maintLogs),trips=fmFiltered(journeys),fuelCost=fuel.reduce((s,x)=>s+(Number(x.cost)||0),0),maintCost=maint.reduce((s,x)=>s+(Number(x.cost)||0),0),litres=fuel.reduce((s,x)=>s+(Number(x.liters)||0),0),weightedRate=litres?fuelCost/litres:0,km=trips.reduce((s,x)=>s+journeyDistanceKm(x),0),total=fuelCost+maintCost;
+      const put=(id,value)=>{const e=document.getElementById(id);if(e)e.textContent=value;};
+      put('fm-kpi-fuel',fmMoney(fuelCost));put('fm-kpi-maint',fmMoney(maintCost));put('fm-kpi-total',fmMoney(total));put('fm-kpi-km',km.toFixed(2)+' KM');put('fm-kpi-cost-km',km>0?fmMoney(total/km)+'/KM':'—');put('fm-kpi-litres',litres.toFixed(2)+' L');put('fm-kpi-rate',litres>0?fmMoney(weightedRate)+'/L':'—');
+      const fleet=document.getElementById('fm-filter-vehicle')?.value||'all',from=document.getElementById('fm-filter-from')?.value||'',to=document.getElementById('fm-filter-to')?.value||'';
+      put('fm-filter-caption',(fleet==='all'?'ALL VEHICLES':(vehicles.find(v=>String(v.id)===fleet)?.name||'SELECTED VEHICLE').toUpperCase())+' · '+(from||'EARLIEST')+' TO '+(to||'LATEST'));
+      const fleetRows=vehicles.map(v=>{const match=x=>vehicleMatchesJourney(v,x.vehicle),vf=fuel.filter(match),vm=maint.filter(match),vj=trips.filter(match),f=vf.reduce((s,x)=>s+(Number(x.cost)||0),0),m=vm.reduce((s,x)=>s+(Number(x.cost)||0),0),d=vj.reduce((s,x)=>s+journeyDistanceKm(x),0);return {name:v.name,fuel:f,maint:m,total:f+m,km:d,perKm:d>0?(f+m)/d:null};}).filter(x=>fleet==='all'||fmVehicleMatch(fleet,x.name));
+      const body=document.getElementById('fm-ownership-body');if(body)body.innerHTML=fleetRows.length?fleetRows.map(x=>'<tr><td class="p-2 font-bold text-amber-200">'+escapeAnalyticsHtml(x.name)+'</td><td class="p-2 text-right text-emerald-200">'+x.km.toFixed(2)+' KM</td><td class="p-2 text-right">'+fmMoney(x.fuel)+'</td><td class="p-2 text-right">'+fmMoney(x.maint)+'</td><td class="p-2 text-right font-bold text-rose-200">'+fmMoney(x.total)+'</td><td class="p-2 text-right text-cyan-200">'+(x.perKm===null?'—':fmMoney(x.perKm)+'/KM')+'</td></tr>').join(''):'<tr><td colspan="6" class="p-4 text-center text-slate-500">NO VEHICLE DATA</td></tr>';
+      const months=[...new Set([...fuel,...maint].map(x=>fmDate(x.date).slice(0,7)).filter(Boolean))].sort(),monthFuel=months.map(m=>fuel.filter(x=>fmDate(x.date).slice(0,7)===m).reduce((s,x)=>s+(Number(x.cost)||0),0)),monthMaint=months.map(m=>maint.filter(x=>fmDate(x.date).slice(0,7)===m).reduce((s,x)=>s+(Number(x.cost)||0),0));
+      fmChart('fm-monthly-chart',{type:'bar',data:{labels:months,datasets:[{label:'Fuel',data:monthFuel,backgroundColor:'#f5b82e'},{label:'Maintenance',data:monthMaint,backgroundColor:'#21d4e5'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#cbd5e1'}}},scales:{x:{ticks:{color:'#94a3b8'},grid:{color:'#183047'}},y:{beginAtZero:true,ticks:{color:'#94a3b8'},grid:{color:'#183047'}}}}});
+      fmChart('fm-vehicle-chart',{type:'bar',data:{labels:fleetRows.map(x=>x.name),datasets:[{label:'Total running expense',data:fleetRows.map(x=>x.total),backgroundColor:'#21b8ce'}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,ticks:{color:'#94a3b8'},grid:{color:'#183047'}},y:{ticks:{color:'#cbd5e1'},grid:{display:false}}}}});
+      const ordered=fuel.filter(x=>Number(x.odo)>0).sort((a,b)=>fmDate(a.date).localeCompare(fmDate(b.date))||Number(a.odo)-Number(b.odo)),economy=[];
+      for(let i=1;i<ordered.length;i++){const prev=ordered[i-1],cur=ordered[i],dist=Number(cur.odo)-Number(prev.odo),used=Number(cur.liters);if(normalizeVehicleName(prev.vehicle)===normalizeVehicleName(cur.vehicle)&&dist>0&&used>0)economy.push({label:fmDate(cur.date),value:dist/used});}
+      const rateRecords=fuel.slice().sort((a,b)=>fmDate(a.date).localeCompare(fmDate(b.date)));
+      fmChart('fm-fuel-chart',{type:'line',data:{labels:rateRecords.map(x=>fmDate(x.date)),datasets:[{label:'Fuel rate ₹/L',data:rateRecords.map(x=>Number(x.rate)||0),borderColor:'#f5b82e',tension:.2},{label:'Indicative KM/L between fills',data:economy.map(x=>Number(x.value.toFixed(2))),borderColor:'#21d4e5',tension:.25}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#cbd5e1'}}},scales:{x:{ticks:{color:'#94a3b8'},grid:{color:'#183047'}},y:{beginAtZero:true,ticks:{color:'#94a3b8'},grid:{color:'#183047'}}}}});
+      const serviceMap={};maint.forEach(x=>{const key=String(x.service||'OTHER / UNSPECIFIED').trim().toUpperCase();serviceMap[key]=(serviceMap[key]||0)+(Number(x.cost)||0);});
+      fmChart('fm-service-chart',{type:'bar',data:{labels:Object.keys(serviceMap),datasets:[{label:'Maintenance cost',data:Object.values(serviceMap),backgroundColor:'#21d4e5'}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,ticks:{color:'#94a3b8'},grid:{color:'#183047'}},y:{ticks:{color:'#cbd5e1'},grid:{display:false}}}}});
+      const fb=document.getElementById('fm-fuel-history-body');
+      if(fb)fb.innerHTML=fuel.slice().sort((a,b)=>fmDate(b.date).localeCompare(fmDate(a.date))).map(x=>'<tr><td class="p-2 whitespace-nowrap">'+escapeAnalyticsHtml(formatJourneyDateDisplay(x.date))+'</td><td class="p-2">'+escapeAnalyticsHtml(getCurrentFleetDisplayName(x.vehicle))+'</td><td class="p-2 text-right">'+(Number(x.liters)||0).toFixed(2)+'</td><td class="p-2 text-right">'+fmMoney(x.rate)+'</td><td class="p-2 text-right text-amber-200">'+fmMoney(x.cost)+'</td><td class="p-2 text-right">'+escapeAnalyticsHtml(x.odo||'—')+'</td><td class="p-2 text-right"><button onclick="deleteFuelMaintRecord(\\'fuel\\',\\''+String(x.id)+'\\')" class="text-rose-300" title="Delete"><i class="fa-solid fa-trash"></i></button></td></tr>').join('')||'<tr><td colspan="7" class="p-4 text-center text-slate-500">NO FUEL RECORDS</td></tr>';
+      const mb=document.getElementById('fm-maint-history-body');
+      if(mb)mb.innerHTML=maint.slice().sort((a,b)=>fmDate(b.date).localeCompare(fmDate(a.date))).map(x=>{const next=Number(x.odo)>0&&Number(x.interval)>0?Number(x.odo)+Number(x.interval):null;return '<tr><td class="p-2 whitespace-nowrap">'+escapeAnalyticsHtml(formatJourneyDateDisplay(x.date))+'</td><td class="p-2">'+escapeAnalyticsHtml(getCurrentFleetDisplayName(x.vehicle))+'</td><td class="p-2">'+escapeAnalyticsHtml(x.service||'—')+'</td><td class="p-2 text-right text-cyan-200">'+fmMoney(x.cost)+'</td><td class="p-2 text-right">'+escapeAnalyticsHtml(x.odo||'—')+'</td><td class="p-2 text-right">'+(next?next.toLocaleString('en-IN')+' KM':'—')+'</td><td class="p-2 text-right"><button onclick="deleteFuelMaintRecord(\\'maintenance\\',\\''+String(x.id)+'\\')" class="text-rose-300" title="Delete"><i class="fa-solid fa-trash"></i></button></td></tr>';}).join('')||'<tr><td colspan="7" class="p-4 text-center text-slate-500">NO MAINTENANCE RECORDS</td></tr>';
+      setFuelMaintHistoryView(fmHistoryView);
+    }
+    async function deleteFuelMaintRecord(type,id){const isFuel=type==='fuel',list=isFuel?fuelLogs:maintLogs,item=list.find(x=>String(x.id)===String(id));if(!item)return;const ok=await showDeleteConfirm(isFuel?'Delete fuel record?':'Delete maintenance record?','This record will be removed from this device and Google Sheets.');if(!ok)return;const next=list.filter(x=>String(x.id)!==String(id));if(isFuel){fuelLogs=next;localStorage.setItem('akash_fuel',JSON.stringify(fuelLogs));}else{maintLogs=next;localStorage.setItem('akash_maint',JSON.stringify(maintLogs));}if(Number(item.rowIndex)>=2)syncToSheets(isFuel?'delete_fuel':'delete_maintenance',{rowIndex:Number(item.rowIndex)});renderFuelMaintenanceAnalytics();alertCustom('Record deleted. Cloud deletion queued.');}
+    function printFuelMaintenanceReport(){
+      const fuel=fmFiltered(fuelLogs),maint=fmFiltered(maintLogs),trips=fmFiltered(journeys),sum=(a,k)=>a.reduce((s,x)=>s+(Number(x[k])||0),0),f=sum(fuel,'cost'),m=sum(maint,'cost'),km=trips.reduce((s,x)=>s+journeyDistanceKm(x),0),total=f+m;
+      const rows=vehicles.map(v=>{const match=x=>vehicleMatchesJourney(v,x.vehicle),vf=fuel.filter(match),vm=maint.filter(match),vj=trips.filter(match),fc=sum(vf,'cost'),mc=sum(vm,'cost'),d=vj.reduce((s,x)=>s+journeyDistanceKm(x),0);return '<tr><td>'+escapeAnalyticsHtml(v.name)+'</td><td>'+d.toFixed(2)+' KM</td><td>'+fmMoney(fc)+'</td><td>'+fmMoney(mc)+'</td><td>'+fmMoney(fc+mc)+'</td><td>'+(d?fmMoney((fc+mc)/d)+'/KM':'—')+'</td></tr>';}).join('');
+      const table=(title,head,body)=>'<section class="section"><h2>'+title+'</h2><table><thead><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+body+'</tbody></table></section>';
+      const fuelRows=fuel.map(x=>'<tr><td>'+escapeAnalyticsHtml(formatJourneyDateDisplay(x.date))+'</td><td>'+escapeAnalyticsHtml(x.vehicle)+'</td><td>'+Number(x.liters||0).toFixed(2)+' L</td><td>'+fmMoney(x.rate)+'</td><td>'+fmMoney(x.cost)+'</td><td>'+escapeAnalyticsHtml(x.odo||'—')+'</td></tr>').join('');
+      const maintRows=maint.map(x=>'<tr><td>'+escapeAnalyticsHtml(formatJourneyDateDisplay(x.date))+'</td><td>'+escapeAnalyticsHtml(x.vehicle)+'</td><td>'+escapeAnalyticsHtml(x.service)+'</td><td>'+fmMoney(x.cost)+'</td><td>'+escapeAnalyticsHtml(x.odo||'—')+'</td></tr>').join('');
+      const content='<section class="kpis"><div class="kpi"><label>Fuel Expense</label><strong>'+fmMoney(f)+'</strong></div><div class="kpi"><label>Maintenance Expense</label><strong>'+fmMoney(m)+'</strong></div><div class="kpi"><label>Running Cost / KM</label><strong>'+(km?fmMoney(total/km)+'/KM':'—')+'</strong></div></section>'+table('Fleet Ownership Cost',['Vehicle','Distance','Fuel','Maintenance','Total Cost','Cost / KM'],rows)+table('Fuel History',['Date','Vehicle','Litres','Rate / L','Total','Odometer'],fuelRows||'<tr><td colspan="6">No fuel records</td></tr>')+table('Maintenance History',['Date','Vehicle','Service','Cost','Odometer'],maintRows||'<tr><td colspan="5">No maintenance records</td></tr>');
+      const filterText='Vehicle: '+(document.getElementById('fm-filter-vehicle')?.selectedOptions[0]?.text||'ALL')+' · From: '+(document.getElementById('fm-filter-from')?.value||'Any')+' · To: '+(document.getElementById('fm-filter-to')?.value||'Any');
+      openDriveLogPrintReport({title:'FUEL & MAINTENANCE REPORT',subtitle:'FLEET OWNERSHIP COST ANALYSIS',filters:escapeAnalyticsHtml(filterText),content:content});
+    }
+
     // REMINDERS & TYRE
     function saveReminderEmailSetting() {
       reminderEmail = document.getElementById('custom-reminder-email').value;
@@ -3027,11 +3075,11 @@
               if(data.activeJourney){localStorage.setItem('akash_active_voice_journey',JSON.stringify(data.activeJourney));setActiveJourneyUI(data.activeJourney);}
               else {localStorage.removeItem('akash_active_voice_journey');setActiveJourneyUI(null);}
             }
-            if(data.fuel && data.fuel.length > 0) {
+            if(Array.isArray(data.fuel)) {
               fuelLogs = data.fuel;
               localStorage.setItem('akash_fuel', JSON.stringify(fuelLogs));
             }
-            if(data.maint && data.maint.length > 0) {
+            if(Array.isArray(data.maint)) {
               maintLogs = data.maint;
               localStorage.setItem('akash_maint', JSON.stringify(maintLogs));
             }
