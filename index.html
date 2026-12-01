@@ -1383,14 +1383,21 @@
       return m?Number(m[1]):0;
     }
     function parseVoiceRoute(text) {
-      const raw=String(text).replace(/[.,]/g,' ').replace(/\s+/g,' ').trim();
-      const route=raw.match(/\bfrom\s+(.+?)\s+to\s+(.+?)(?=\s+(?:via|through|starting|start(?:ing)?\s+odometer|odometer|\d{4,7})|$)/i)
-        || raw.match(/^(.+?)\s+to\s+(.+?)(?=\s+(?:via|through|starting|start(?:ing)?\s+odometer|odometer|\d{4,7})|$)/i);
-      const viaMatch=raw.match(/\b(?:via|through)\s+(.+?)(?=\s+(?:starting|start(?:ing)?\s+odometer|odometer|\d{4,7})|$)/i);
-      const odo=extractOdometerReading(raw);
-      let from='',to='';
-      if(route){from=route[1].trim();to=route[2].trim();}
-      return {from,to,stops:viaMatch?viaMatch[1].split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean):[],odo};
+      const raw=String(text||'').replace(/[.,]/g,' ').replace(/\s+/g,' ').trim();
+      let from='',to='',via='';
+      // Support both "from A to B via C" and "from A via C to B".
+      let m=raw.match(/\bfrom\s+(.+?)\s+(?:via|through)\s+(.+?)\s+to\s+(.+?)\s*$/i);
+      if(m){from=m[1].trim();via=m[2].trim();to=m[3].trim();}
+      else {
+        m=raw.match(/\bfrom\s+(.+?)\s+to\s+(.+?)(?:\s+(?:via|through)\s+(.+?))?\s*$/i);
+        if(m){from=m[1].trim();to=m[2].trim();via=(m[3]||'').trim();}
+        else {
+          m=raw.match(/^(.+?)\s+to\s+(.+?)(?:\s+(?:via|through)\s+(.+?))?\s*$/i);
+          if(m){from=m[1].trim();to=m[2].trim();via=(m[3]||'').trim();}
+        }
+      }
+      const stops=via?via.split(/\s*,\s*|\s+and\s+/i).map(x=>x.trim()).filter(Boolean):[];
+      return {from,to,stops,odo:extractOdometerReading(raw)};
     }
     function buildAndSaveVoiceStartJourney(vehicleText,tripText,odoText) {
       const vehicle=detectVehicleFromSpeech(vehicleText)||String(vehicleText||'').trim();
@@ -1458,6 +1465,34 @@
         });
       });
     }
+    let journeyReviewResolver=null;
+    function showJourneyReview(title,message,saveLabel) {
+      return new Promise(resolve=>{
+        if(journeyReviewResolver)journeyReviewResolver(false);
+        journeyReviewResolver=resolve;
+        let modal=document.getElementById('journey-review-modal');
+        if(!modal){
+          modal=document.createElement('div');
+          modal.id='journey-review-modal';
+          modal.className='fixed inset-0 z-[120] flex items-center justify-center bg-black/80 backdrop-blur-md p-4';
+          modal.innerHTML='<div class="w-full max-w-md overflow-hidden rounded-2xl border border-cyan-400/40 bg-[#091524] shadow-2xl"><div class="h-1.5 bg-gradient-to-r from-amber-400 via-cyan-400 to-emerald-400"></div><div class="space-y-4 p-5"><div class="font-orbitron text-xs font-bold tracking-widest text-cyan-300" id="journey-review-title"></div><pre id="journey-review-message" class="whitespace-pre-wrap break-words font-rajdhani text-base font-semibold leading-relaxed text-slate-100"></pre><div class="grid grid-cols-2 gap-3"><button type="button" id="journey-review-cancel" class="rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 font-orbitron text-xs font-bold text-slate-200">CANCEL</button><button type="button" id="journey-review-save" class="rounded-xl bg-amber-400 px-4 py-3 font-orbitron text-xs font-bold text-slate-950"></button></div></div></div>';
+          document.body.appendChild(modal);
+          modal.querySelector('#journey-review-cancel').addEventListener('click',()=>closeJourneyReview(false));
+          modal.querySelector('#journey-review-save').addEventListener('click',()=>closeJourneyReview(true));
+          modal.addEventListener('click',e=>{if(e.target===modal)closeJourneyReview(false);});
+        }
+        modal.querySelector('#journey-review-title').textContent=title||'REVIEW JOURNEY';
+        modal.querySelector('#journey-review-message').textContent=message||'';
+        modal.querySelector('#journey-review-save').textContent=saveLabel||'CONFIRM';
+        modal.classList.remove('hidden');
+      });
+    }
+    function closeJourneyReview(confirmed) {
+      const modal=document.getElementById('journey-review-modal');
+      if(modal)modal.classList.add('hidden');
+      if(journeyReviewResolver){const resolve=journeyReviewResolver;journeyReviewResolver=null;resolve(!!confirmed);}
+    }
+
     function updateActiveRouteByVoice() {
       if(cloudActiveJourneys.length>1){
         const selected=chooseUnclosedTrip(cloudActiveJourneys,'Choose which open journey you want to update:');
@@ -1473,13 +1508,15 @@
         document.getElementById('j-start').value=updated.startPlace||'';
         document.getElementById('j-dest').value=updated.destination||'';
         calcStops=Array.isArray(updated.stops)?updated.stops:[];
-        const summary='Vehicle: '+updated.vehicle+'\\nTrip: '+updated.tripName+'\\nFrom: '+(updated.startPlace||'Not given')+'\\nTo: '+(updated.destination||'Not given')+'\\nVia: '+(updated.stops||[]).join(', ');
-        const status=document.getElementById('voice-journey-status');if(status)status.textContent='PLEASE REVIEW ROUTE BEFORE SAVING · '+summary.replace(/\\n/g,' · ');
-        if(!confirm('Review the recognized route and confirm to save it?\\n\\n'+summary))return;
-        fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_update',payload:updated})})
-          .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
-          .then(data=>{const saved=Array.isArray(data.activeJourneys)?data.activeJourneys.find(t=>String(t.id)===String(updated.id)):data.activeJourney;if(data.status!=='success'||!saved)throw new Error('Cloud update not confirmed');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[saved];localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));restoreActiveJourney(saved);alertCustom('Selected unclosed trip route updated.');})
-          .catch(err=>{console.error(err);alertCustom('Could not confirm route update in Google Sheets.');});
+        const summary='FROM\n'+(updated.startPlace||'Not given')+'\n\nVIA\n'+((updated.stops||[]).join(' → ')||'No via stops')+'\n\nTO\n'+(updated.destination||'Not given');
+        const status=document.getElementById('voice-journey-status');if(status)status.textContent='ROUTE READY FOR REVIEW · '+(updated.startPlace||'')+' → '+((updated.stops||[]).join(' → '))+' → '+(updated.destination||'');
+        showJourneyReview('CONFIRM ROUTE UPDATE',summary,'SAVE ROUTE').then(confirmed=>{
+          if(!confirmed)return;
+          fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_update',payload:updated})})
+            .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
+            .then(data=>{const saved=Array.isArray(data.activeJourneys)?data.activeJourneys.find(t=>String(t.id)===String(updated.id)):data.activeJourney;if(data.status!=='success'||!saved)throw new Error('Cloud update not confirmed');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[saved];localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));restoreActiveJourney(saved);alertCustom('Selected unclosed trip route updated.');})
+            .catch(err=>{console.error(err);alertCustom('Could not confirm route update in Google Sheets.');});
+        });
       });
     }
 
