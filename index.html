@@ -1442,15 +1442,17 @@
     }
 
     function extractOdometerReading(text) {
-      const raw = String(text || '').replace(/,/g, '');
-      const numeric = raw.match(/\b(\d{4,7})(?:\s*(?:km|kilomet(?:er|re)s?))?\b/i);
+      // Remove journey-type words before parsing the odometer. This allows a
+      // compact command such as "one zero one two five round trip".
+      const cleaned = String(text || '').replace(/\b(?:round\s*trip|return\s*trip|both\s*ways|go\s+and\s+return)\b/ig,' ').replace(/\b(?:km|kilomet(?:er|re)s?)\b/ig,' ').replace(/,/g, ' ').replace(/\s+/g,' ').trim();
+      const numeric = cleaned.match(/\b(\d{4,7})\b/);
       if (numeric) return Number(numeric[1]);
-      // Isolate the reading after common dictation labels so words such as
-      // "closing odometer" do not contaminate number-word conversion.
-      const labelled = raw.match(/(?:closing|ending|end|final|starting|start)\s+(?:the\s+)?(?:odometer|reading|km|kilometers?|kilometres?)\s*(?:is|as|of)?\s*(.+)$/i)
-        || raw.match(/(?:odometer|reading)\s*(?:is|as|of)?\s*(.+)$/i)
-        || raw.match(/(.+?)\s+(?:as\s+)?(?:closing|ending|end|final)\s+(?:the\s+)?(?:odometer|reading)\b/i);
-      const candidate = labelled ? labelled[1] : raw;
+      // Isolate the reading after common dictation labels.
+      const labelled = cleaned.match(/(?:closing|ending|end|final|starting|start)\s+(?:the\s+)?(?:odometer|reading)\s*(?:is|as|of)?\s*(.+)$/i)
+        || cleaned.match(/(?:odometer|reading)\s*(?:is|as|of)?\s*(.+)$/i)
+        || cleaned.match(/(.+?)\s+(?:as\s+)?(?:closing|ending|end|final)\s+(?:the\s+)?(?:odometer|reading)\b/i);
+      let candidate = labelled ? labelled[1] : cleaned;
+      candidate = candidate.replace(/^(?:closing|ending|end|final|starting|start)\s+/i,'').trim();
       const spoken = parseSpokenOdometerNumber_(candidate);
       return spoken >= 1000 && spoken <= 9999999 ? spoken : 0;
     }
