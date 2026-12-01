@@ -478,7 +478,7 @@ function doPost(e) {
       if (rowOffset < 0) throw new Error("The selected unclosed trip could not be matched. Please sync and try again.");
       var stored = rows[rowOffset];
       var j = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
-      j.appendRow([p.date||stored[1],driveLogUpper_(p.vehicle||stored[2]),driveLogUpper_(p.startPlace||stored[3]),driveLogUpper_(p.destination||stored[4]),driveLogUpper_(p.tripName||stored[5]),Number(p.startOdo)||Number(stored[6]),Number(p.endOdo)||0,Number(p.distance)||0,driveLogUpper_(p.notes),time,"FALSE",driveLogUpperStops_(p.stops).join(" || ")]);
+      j.appendRow([p.date||stored[1],driveLogUpper_(p.vehicle||stored[2]),driveLogUpper_(p.startPlace||stored[3]),driveLogUpper_(p.destination||stored[4]),driveLogUpper_(p.tripName||stored[5]),Number(p.startOdo)||Number(stored[6]),Number(p.endOdo)||0,Number(p.distance)||0,driveLogUpper_(p.notes),time,isRoundTripValue_(p.roundTrip) ? "TRUE" : "FALSE",driveLogUpperStops_(p.stops).join(" || ")]);
       active.deleteRow(rowOffset+2);
     }
     else if (type === "odometer_photos") {
