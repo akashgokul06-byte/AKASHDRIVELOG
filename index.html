@@ -97,7 +97,9 @@
       background-size: 100% 100%;
       background-repeat: no-repeat;
       background-color: #030712;
-      transition: background-image 0.5s ease-in-out;
+      filter: none !important;
+      backdrop-filter: none !important;
+      transition: none;
     }
     @media (max-width: 640px) {
       #hero-section {
@@ -114,6 +116,8 @@
         background-repeat: no-repeat;
         background-color: #030712;
         background-attachment: scroll;
+        filter: none !important;
+        backdrop-filter: none !important;
       }
       #hero-section > .absolute.inset-0 {
         background: linear-gradient(180deg, rgba(3,7,18,.24), rgba(3,7,18,.12) 45%, rgba(3,7,18,.42));
@@ -241,7 +245,7 @@
 
   <!-- PAGE 1: HERO LANDING -->
   <section id="hero-section" class="relative min-h-screen flex flex-col justify-between p-6 sm:p-10 border-b border-amber-500/20">
-    <div class="absolute inset-0 bg-black/45 pointer-events-none"></div>
+    <div class="absolute inset-0 bg-transparent pointer-events-none"></div>
 
     <header class="relative z-10 flex justify-between items-start">
       <div class="text-left font-rajdhani tracking-widest text-xs sm:text-sm uppercase text-amber-200/90 font-bold border-l-2 border-amber-500 pl-3">
