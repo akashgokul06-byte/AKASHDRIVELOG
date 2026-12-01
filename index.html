@@ -685,6 +685,7 @@
     <div class="bg-[#091524] border border-[#132840] w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4">
       <div class="flex justify-between items-center"><h3 id="vehicle-modal-title" class="font-orbitron text-base font-bold text-amber-400">Add New Vehicle</h3><button onclick="closeVehicleModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button></div>
       <form onsubmit="handleSaveVehicle(event)" class="space-y-4">
+        <input type="hidden" id="v-id" value="" />
         <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Vehicle Name</label><input type="text" id="v-name" placeholder="e.g. Tata Nexon / Honda CB" required class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" /></div>
         <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Category Type</label><select id="v-cat" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none"><option value="car">Car / Four Wheeler</option><option value="bike">Bike / Motorcycle</option><option value="scooter">Scooter</option></select></div>
         <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Sublabel / Reg No</label><input type="text" id="v-sub" placeholder="e.g. TN-05-AB-1234" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" /></div>
@@ -935,8 +936,38 @@
       });
     }
 
+    function journeyDistanceKm(j) {
+      const value = Number(String(j && j.distance !== undefined ? j.distance : 0).replace(/,/g, '').trim());
+      return Number.isFinite(value) ? value : 0;
+    }
+    function normalizeVehicleName(value) {
+      return String(value || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase();
+    }
+    function getJourneyDateParts(value) {
+      if (value instanceof Date && !isNaN(value.getTime())) {
+        return { year: String(value.getFullYear()), month: String(value.getMonth() + 1).padStart(2, '0'), day: String(value.getDate()).padStart(2, '0'), iso: [value.getFullYear(), String(value.getMonth()+1).padStart(2,'0'), String(value.getDate()).padStart(2,'0')].join('-') };
+      }
+      const raw = String(value || '').trim();
+      let match = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+      if (match) {
+        const year = match[1], month = String(Number(match[2])).padStart(2, '0'), day = String(Number(match[3])).padStart(2, '0');
+        return { year, month, day, iso: year + '-' + month + '-' + day };
+      }
+      match = raw.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+      if (match) {
+        const year = match[3], month = String(Number(match[2])).padStart(2, '0'), day = String(Number(match[1])).padStart(2, '0');
+        return { year, month, day, iso: year + '-' + month + '-' + day };
+      }
+      const parsed = new Date(raw);
+      if (!isNaN(parsed.getTime())) {
+        const year = String(parsed.getFullYear()), month = String(parsed.getMonth()+1).padStart(2,'0'), day = String(parsed.getDate()).padStart(2,'0');
+        return { year, month, day, iso: year + '-' + month + '-' + day };
+      }
+      return { year: '', month: '', day: '', iso: '' };
+    }
+
     function renderStats() {
-      const totalKm = journeys.reduce((sum, j) => sum + Number(j.distance || 0), 0);
+      const totalKm = journeys.reduce((sum, j) => sum + journeyDistanceKm(j), 0);
       const totalFuelCost = fuelLogs.reduce((sum, f) => sum + Number(f.cost || 0), 0);
 
       let cardsHtml = `
@@ -944,7 +975,7 @@
       `;
 
       vehicles.forEach(v => {
-        const vKm = journeys.filter(j => j.vehicle === v.name).reduce((sum, j) => sum + Number(j.distance || 0), 0);
+        const vKm = journeys.filter(j => normalizeVehicleName(j.vehicle) === normalizeVehicleName(v.name)).reduce((sum, j) => sum + journeyDistanceKm(j), 0);
         cardsHtml += `
           <div class="bg-[#091524] border border-[#132840] p-3 rounded-xl"><div class="text-cyan-400 text-sm mb-1"><i class="fa-solid ${v.icon}"></i></div><div class="text-[10px] uppercase font-rajdhani text-slate-400">${v.name} KM</div><div class="font-orbitron text-base font-black text-slate-100">${vKm.toFixed(1)}</div></div>
         `;
@@ -976,7 +1007,10 @@
       if(!ctxDist || !ctxMonthly) return;
 
       const vehicleNames = vehicles.map(v => v.name);
-      const vehicleKm = vehicles.map(v => journeys.filter(j => j.vehicle === v.name).reduce((sum, j) => sum + Number(j.distance || 0), 0));
+      const vehicleKm = vehicles.map(v => journeys.filter(j => normalizeVehicleName(j.vehicle) === normalizeVehicleName(v.name)).reduce((sum, j) => sum + journeyDistanceKm(j), 0));
+      const fleetKeys = new Set(vehicles.map(v => normalizeVehicleName(v.name)));
+      const unassignedKm = journeys.filter(j => !fleetKeys.has(normalizeVehicleName(j.vehicle))).reduce((sum, j) => sum + journeyDistanceKm(j), 0);
+      if (unassignedKm > 0) { vehicleNames.push('Other / Unassigned'); vehicleKm.push(unassignedKm); }
 
       if(chartDistInstance) chartDistInstance.destroy();
       chartDistInstance = new Chart(ctxDist, {
@@ -997,8 +1031,9 @@
       const monthsMap = {};
       journeys.forEach(j => {
         if(j.date) {
-          const m = j.date.slice(0, 7);
-          monthsMap[m] = (monthsMap[m] || 0) + Number(j.distance || 0);
+          const parts = getJourneyDateParts(j.date);
+          const m = parts.year && parts.month ? parts.year + '-' + parts.month : '';
+          if (m) monthsMap[m] = (monthsMap[m] || 0) + journeyDistanceKm(j);
         }
       });
       const sortedMonths = Object.keys(monthsMap).sort();
@@ -1294,43 +1329,95 @@
     // VEHICLE & FLEET MANAGEMENT
     function openAddVehicleModal() {
       document.getElementById('vehicle-modal-title').innerText = 'Add New Vehicle';
+      document.getElementById('v-id').value = '';
       document.getElementById('v-name').value = '';
+      document.getElementById('v-cat').value = 'car';
       document.getElementById('v-sub').value = '';
       document.getElementById('v-interval').value = '5000';
+      document.getElementById('modal-vehicle').classList.remove('hidden');
+    }
+    function openEditVehicleModal(id) {
+      const vehicle = vehicles.find(v => String(v.id) === String(id));
+      if (!vehicle) return;
+      document.getElementById('vehicle-modal-title').innerText = 'Edit Fleet Vehicle';
+      document.getElementById('v-id').value = vehicle.id;
+      document.getElementById('v-name').value = vehicle.name || '';
+      document.getElementById('v-cat').value = vehicle.category || 'car';
+      document.getElementById('v-sub').value = vehicle.sublabel || '';
+      document.getElementById('v-interval').value = String(vehicle.interval || 5000);
       document.getElementById('modal-vehicle').classList.remove('hidden');
     }
     function closeVehicleModal() { document.getElementById('modal-vehicle').classList.add('hidden'); }
     function handleSaveVehicle(e) {
       e.preventDefault();
-      const name = document.getElementById('v-name').value.trim();
+      const editId = document.getElementById('v-id').value;
+      const name = document.getElementById('v-name').value.trim().toLocaleUpperCase();
       const cat = document.getElementById('v-cat').value;
-      const sub = document.getElementById('v-sub').value.trim();
+      const sub = document.getElementById('v-sub').value.trim().toLocaleUpperCase();
       const interval = Number(document.getElementById('v-interval').value) || 5000;
+      if (!name) return alertCustom('Please enter a vehicle name.');
+      if (vehicles.some(v => v.name.toLocaleUpperCase() === name && String(v.id) !== String(editId))) {
+        return alertCustom('A fleet vehicle with this name already exists.');
+      }
       let icon = 'fa-car';
       if(cat === 'bike') icon = 'fa-motorcycle';
       if(cat === 'scooter') icon = 'fa-bicycle';
 
-      const newVeh = { id: name.toLowerCase().replace(/\s+/g, '_'), name, category: cat, sublabel: sub, icon, interval };
-      vehicles.push(newVeh);
-      localStorage.setItem('akash_vehicles', JSON.stringify(vehicles));
-      syncToSheets('new_vehicle', newVeh);
-      closeVehicleModal();
-      initApp();
-      alertCustom(`Vehicle ${name} added successfully!`);
+      if (editId) {
+        const index = vehicles.findIndex(v => String(v.id) === String(editId));
+        if (index < 0) return alertCustom('Fleet vehicle not found.');
+        const oldVehicle = { ...vehicles[index] };
+        const updatedVehicle = { ...oldVehicle, name, category: cat, sublabel: sub, icon, interval };
+        vehicles[index] = updatedVehicle;
+        const oldName = oldVehicle.name;
+        const replaceVehicleName = rows => rows.forEach(row => {
+          if (String(row.vehicle || '').trim().toLocaleUpperCase() === String(oldName).trim().toLocaleUpperCase()) row.vehicle = name;
+        });
+        replaceVehicleName(journeys);
+        replaceVehicleName(fuelLogs);
+        replaceVehicleName(maintLogs);
+        replaceVehicleName(mileageCalculations);
+        cloudActiveJourneys.forEach(row => {
+          if (String(row.vehicle || '').trim().toLocaleUpperCase() === String(oldName).trim().toLocaleUpperCase()) row.vehicle = name;
+        });
+        if (currentVehicle === oldName) currentVehicle = name;
+        localStorage.setItem('akash_journeys', JSON.stringify(journeys));
+        localStorage.setItem('akash_fuel', JSON.stringify(fuelLogs));
+        localStorage.setItem('akash_maint', JSON.stringify(maintLogs));
+        localStorage.setItem('akash_mileage_calculations', JSON.stringify(mileageCalculations));
+        localStorage.setItem('akash_active_voice_journeys', JSON.stringify(cloudActiveJourneys));
+        localStorage.setItem('akash_vehicles', JSON.stringify(vehicles));
+        syncToSheets('edit_vehicle', { id: editId, oldName, vehicle: updatedVehicle });
+        closeVehicleModal();
+        openManageVehiclesModal();
+        initApp();
+        alertCustom(`Fleet vehicle updated: ${name}. Existing records will use the updated name after cloud sync.`);
+      } else {
+        const newVeh = { id: name.toLowerCase().replace(/\s+/g, '_'), name, category: cat, sublabel: sub, icon, interval };
+        vehicles.push(newVeh);
+        localStorage.setItem('akash_vehicles', JSON.stringify(vehicles));
+        syncToSheets('new_vehicle', newVeh);
+        closeVehicleModal();
+        initApp();
+        alertCustom(`Vehicle ${name} added successfully!`);
+      }
     }
 
     function openManageVehiclesModal() {
       const container = document.getElementById('fleet-list-container');
       container.innerHTML = vehicles.map(v => `
-        <div class="flex items-center justify-between bg-[#06101c] p-3 rounded-xl border border-[#132840]">
-          <div class="flex items-center gap-3">
+        <div class="flex items-center justify-between gap-3 bg-[#06101c] p-3 rounded-xl border border-[#132840]">
+          <div class="flex items-center gap-3 min-w-0">
             <i class="fa-solid ${v.icon} text-amber-400 text-lg"></i>
-            <div>
+            <div class="min-w-0">
               <div class="font-orbitron text-sm font-bold text-slate-100">${v.name}</div>
               <div class="text-[10px] font-rajdhani text-slate-400">Service Interval: ${v.interval} KM | ${v.sublabel || 'No Reg No'}</div>
             </div>
           </div>
-          <button onclick="deleteVehicle('${v.id}')" class="px-3 py-1 bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white rounded-lg text-xs font-orbitron font-bold transition-all"><i class="fa-solid fa-trash"></i></button>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" onclick="openEditVehicleModal('${v.id}')" title="Edit fleet vehicle" class="px-3 py-1 bg-cyan-500/15 hover:bg-cyan-500 hover:text-black border border-cyan-500/40 text-cyan-300 rounded-lg text-xs font-orbitron font-bold transition-all"><i class="fa-solid fa-pen-to-square mr-1"></i> EDIT</button>
+            <button type="button" onclick="deleteVehicle('${v.id}')" title="Delete fleet vehicle" class="px-3 py-1 bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white rounded-lg text-xs font-orbitron font-bold transition-all"><i class="fa-solid fa-trash"></i></button>
+          </div>
         </div>
       `).join('');
       document.getElementById('modal-manage-fleet').classList.remove('hidden');
@@ -2176,9 +2263,17 @@
     // HISTORY — independent vehicle/year/month/date filters.
     function renderHistory(){
       const fv=document.getElementById('filter-vehicle')?.value||'all', fy=document.getElementById('filter-year')?.value||'all', fm=document.getElementById('filter-month')?.value||'all', fd=document.getElementById('filter-date')?.value||'', tb=document.getElementById('history-table-body');
-      if(!tb)return; populateHistoryYearFilter();
+      if(!tb)return;
+      populateHistoryYearFilter();
       const filtered=journeys
-        .filter(j=>{const d=String(j.date||'');return(fv==='all'||j.vehicle===fv)&&(fy==='all'||d.slice(0,4)===fy)&&(fm==='all'||d.slice(5,7)===fm)&&(!fd||d===fd);})
+        .filter(j=>{
+          const parts=getJourneyDateParts(j.date);
+          const vehicleMatches=fv==='all'||normalizeVehicleName(j.vehicle)===normalizeVehicleName(fv);
+          const yearMatches=fy==='all'||parts.year===fy;
+          const monthMatches=fm==='all'||parts.month===fm;
+          const dateMatches=!fd||parts.iso===fd;
+          return vehicleMatches&&yearMatches&&monthMatches&&dateMatches;
+        })
         .sort(compareJourneysNewestFirst);
       if(!filtered.length){tb.innerHTML='<tr><td colspan="7" class="py-8 px-4 text-center text-slate-500">No journeys match the selected filters.</td></tr>';return;}
       tb.innerHTML=filtered.map(j=>{const s=Array.isArray(j.stops)?j.stops:(Array.isArray(j.via)?j.via:[]);const routeHtml=isLocalTripJourney(j)?'KADAMBATHUR':`${j.startPlace||''}${s.length?' → <span class=\"text-cyan-300\">VIA '+s.join(' → ')+'</span> → ':' → '}${j.destination||''}`;return `<tr class="border-b border-[#132840]/50 hover:bg-[#06101c]/50">
@@ -2189,7 +2284,7 @@
       </tr>`;}).join('');
     }
     function populateHistoryYearFilter(){
-      const e=document.getElementById('filter-year');if(!e)return;const cur=e.value||'all';const years=[...new Set(journeys.map(j=>String(j.date||'').slice(0,4)).filter(y=>/^\\d{4}$/.test(y)))].sort().reverse();
+      const e=document.getElementById('filter-year');if(!e)return;const cur=e.value||'all';const years=[...new Set(journeys.map(j=>getJourneyDateParts(j.date).year).filter(y=>/^\\d{4}$/.test(y)))].sort().reverse();
       e.innerHTML='<option value="all">All Years</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');e.value=years.includes(cur)?cur:'all';
     }
 
