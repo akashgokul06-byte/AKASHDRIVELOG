@@ -1384,19 +1384,20 @@
     }
     function parseVoiceRoute(text) {
       const raw=String(text||'').replace(/[.,]/g,' ').replace(/\s+/g,' ').trim();
-      let from='',to='',via='';
-      // Support both "from A to B via C" and "from A via C to B".
-      let m=raw.match(/\bfrom\s+(.+?)\s+(?:via|through)\s+(.+?)\s+to\s+(.+?)\s*$/i);
+      let from='',to='',via='',m=null;
+      const tail='(?=\\s+(?:starting|start\\s+odometer|odometer|\\d{4,7})|$)';
+      // Accept "from A via B to C" and "from A to C via B".
+      m=raw.match(new RegExp('\\bfrom\\s+(.+?)\\s+(?:via|through)\\s+(.+?)\\s+to\\s+(.+?)'+tail,'i'));
       if(m){from=m[1].trim();via=m[2].trim();to=m[3].trim();}
-      else {
-        m=raw.match(/\bfrom\s+(.+?)\s+to\s+(.+?)(?:\s+(?:via|through)\s+(.+?))?\s*$/i);
+      if(!m){
+        m=raw.match(new RegExp('\\bfrom\\s+(.+?)\\s+to\\s+(.+?)(?:\\s+(?:via|through)\\s+(.+?))?'+tail,'i'));
         if(m){from=m[1].trim();to=m[2].trim();via=(m[3]||'').trim();}
-        else {
-          m=raw.match(/^(.+?)\s+to\s+(.+?)(?:\s+(?:via|through)\s+(.+?))?\s*$/i);
-          if(m){from=m[1].trim();to=m[2].trim();via=(m[3]||'').trim();}
-        }
       }
-      const stops=via?via.split(/\s*,\s*|\s+and\s+/i).map(x=>x.trim()).filter(Boolean):[];
+      if(!m){
+        m=raw.match(new RegExp('^(.+?)\\s+to\\s+(.+?)(?:\\s+(?:via|through)\\s+(.+?))?'+tail,'i'));
+        if(m){from=m[1].trim();to=m[2].trim();via=(m[3]||'').trim();}
+      }
+      const stops=via?via.split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean):[];
       return {from,to,stops,odo:extractOdometerReading(raw)};
     }
     function buildAndSaveVoiceStartJourney(vehicleText,tripText,odoText) {
@@ -1504,11 +1505,11 @@
       listenForJourneySpeech(spoken=>{
         const p=parseVoiceRoute(spoken);
         if(!p.from&&!p.to&&!p.stops.length){alertCustom('Please say a route, for example: From KBT to Chennai via Kuthambakkam and Egattur.');return;}
-        const updated={...draft,startPlace:p.from?(p.from.toUpperCase()):draft.startPlace,destination:p.to?p.to.toUpperCase():draft.destination,stops:p.stops.length?p.stops:draft.stops};
+        const updated={...draft,startPlace:p.from?p.from.toUpperCase():draft.startPlace,destination:p.to?p.to.toUpperCase():draft.destination,stops:p.stops.length?p.stops:draft.stops};
         document.getElementById('j-start').value=updated.startPlace||'';
         document.getElementById('j-dest').value=updated.destination||'';
         calcStops=Array.isArray(updated.stops)?updated.stops:[];
-        const summary='FROM\n'+(updated.startPlace||'Not given')+'\n\nVIA\n'+((updated.stops||[]).join(' → ')||'No via stops')+'\n\nTO\n'+(updated.destination||'Not given');
+        const summary='FROM: '+(p.from||'Not spoken')+'\nTO: '+(p.to||'Not spoken')+'\nVIA: '+(p.stops.length?p.stops.join(', '):'No via stops spoken');
         const status=document.getElementById('voice-journey-status');if(status)status.textContent='ROUTE READY FOR REVIEW · '+(updated.startPlace||'')+' → '+((updated.stops||[]).join(' → '))+' → '+(updated.destination||'');
         showJourneyReview('CONFIRM ROUTE UPDATE',summary,'SAVE ROUTE').then(confirmed=>{
           if(!confirmed)return;
