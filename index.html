@@ -56,6 +56,12 @@
       color: #e2e8f0;
       font-family: 'Inter', sans-serif;
       overflow-x: hidden;
+      /* App-wide typography rule: every visible label, modal, table, toast,
+         fleet name and dynamically rendered text displays in uppercase. */
+      text-transform: uppercase;
+    }
+    button, input, textarea, select, option {
+      text-transform: uppercase !important;
     }
     .glow-gold {
       text-shadow: 0 0 16px rgba(245, 158, 11, 0.75), 0 0 35px rgba(245, 158, 11, 0.45);
