@@ -720,13 +720,27 @@
 
   <!-- CUSTOM WALLPAPER MODAL -->
   <div id="modal-wallpaper" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-[#091524] border border-[#132840] w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4">
-      <div class="flex justify-between items-center"><h3 class="font-orbitron text-base font-bold text-amber-400">Custom Hero Wallpaper</h3><button onclick="closeWallpaperModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button></div>
-      <p class="text-xs font-rajdhani text-slate-300">Paste an image URL to set as your stunning hero landing background.</p>
-      <input type="url" id="wallpaper-url-input" placeholder="https://images.unsplash.com/photo-..." class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-xs text-slate-100 focus:border-amber-500 outline-none" />
-      <div class="flex justify-end gap-3 pt-2">
-        <button onclick="closeWallpaperModal()" class="px-4 py-2 bg-slate-800 text-slate-300 rounded-xl text-xs font-orbitron font-bold">Cancel</button>
-        <button onclick="saveWallpaperUrl()" class="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-black rounded-xl text-xs font-orbitron font-bold">Apply Wallpaper</button>
+    <div class="bg-[#091524] border border-cyan-500/40 w-full max-w-md max-h-[90vh] overflow-y-auto p-6 rounded-2xl shadow-2xl space-y-4">
+      <div class="flex justify-between items-center"><h3 class="font-orbitron text-base font-bold text-amber-400">CUSTOM DEVICE WALLPAPERS</h3><button type="button" onclick="closeWallpaperModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button></div>
+      <p class="text-xs font-rajdhani text-slate-300">Choose separate images for desktop (landscape) and mobile (portrait). Images are saved on this device; they are not uploaded to GitHub.</p>
+      <div class="space-y-2">
+        <label class="block text-xs font-rajdhani font-bold uppercase text-cyan-300">Desktop wallpaper · Landscape</label>
+        <input type="file" id="wallpaper-desktop-file" accept="image/*" class="w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-900 file:px-3 file:py-2 file:text-cyan-200" />
+        <span id="wallpaper-desktop-name" class="block text-[11px] text-slate-500">No new desktop image selected</span>
+      </div>
+      <div class="space-y-2">
+        <label class="block text-xs font-rajdhani font-bold uppercase text-cyan-300">Mobile wallpaper · Portrait</label>
+        <input type="file" id="wallpaper-mobile-file" accept="image/*" class="w-full text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-900 file:px-3 file:py-2 file:text-cyan-200" />
+        <span id="wallpaper-mobile-name" class="block text-[11px] text-slate-500">No new mobile image selected</span>
+      </div>
+      <div class="border-t border-slate-700 pt-3">
+        <label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Or use one image URL for both</label>
+        <input type="url" id="wallpaper-url-input" placeholder="https://example.com/wallpaper.jpg" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-xs text-slate-100 focus:border-amber-500 outline-none" />
+      </div>
+      <div class="flex flex-wrap justify-end gap-2 pt-2">
+        <button type="button" onclick="resetWallpaperDefaults()" class="px-3 py-2 bg-slate-800 text-slate-300 rounded-xl text-[10px] font-orbitron font-bold">RESTORE DEFAULTS</button>
+        <button type="button" onclick="closeWallpaperModal()" class="px-3 py-2 bg-slate-800 text-slate-300 rounded-xl text-[10px] font-orbitron font-bold">CANCEL</button>
+        <button type="button" onclick="saveWallpaperUrl()" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-black rounded-xl text-[10px] font-orbitron font-bold">APPLY</button>
       </div>
     </div>
   </div>
@@ -783,30 +797,23 @@
     let sheetsWebhookUrl = localStorage.getItem('akash_sheets_url') || DEFAULT_SHEETS_WEBHOOK_URL;
     const DEFAULT_HERO_WALLPAPER = './assets/hero-desktop.jpg';
     const DEFAULT_MOBILE_HERO_WALLPAPER = './assets/hero-mobile.jpg';
-    let customWallpaper = (localStorage.getItem('akash_wallpaper') || '').trim();
-    // Desktop keeps the existing landscape wallpaper. Phones use a dedicated
-    // portrait image with storm clouds, the complete car, and road in view.
-    (function applyHeroWallpaper() {
+    // Separate user wallpapers are stored locally on this device.
+    let customDesktopWallpaper = localStorage.getItem('akash_wallpaper_desktop') || '';
+    let customMobileWallpaper = localStorage.getItem('akash_wallpaper_mobile') || '';
+    const legacyCustomWallpaper = (localStorage.getItem('akash_wallpaper') || '').trim();
+    if (legacyCustomWallpaper && !customDesktopWallpaper && !customMobileWallpaper) {
+      customDesktopWallpaper = legacyCustomWallpaper;
+      customMobileWallpaper = legacyCustomWallpaper;
+    }
+    function applyHeroWallpaper() {
       const hero = document.getElementById('hero-section');
       if (!hero) return;
       hero.style.backgroundColor = '#030712';
-      const desktopUrl = customWallpaper || DEFAULT_HERO_WALLPAPER;
-      const mobileUrl = customWallpaper || DEFAULT_MOBILE_HERO_WALLPAPER;
-      hero.style.setProperty('--hero-desktop-wallpaper', `url("${desktopUrl}")`);
-      hero.style.setProperty('--hero-mobile-wallpaper', `url("${mobileUrl}")`);
-      // If a user-supplied custom wallpaper is unavailable, restore both defaults.
-      if (customWallpaper) {
-        const probe = new Image();
-        probe.onerror = () => {
-          customWallpaper = '';
-          localStorage.removeItem('akash_wallpaper');
-          hero.style.setProperty('--hero-desktop-wallpaper', `url("${DEFAULT_HERO_WALLPAPER}")`);
-          hero.style.setProperty('--hero-mobile-wallpaper', `url("${DEFAULT_MOBILE_HERO_WALLPAPER}")`);
-        };
-        probe.src = customWallpaper;
-      }
-    })();
-    
+      hero.style.setProperty('--hero-desktop-wallpaper', `url("${customDesktopWallpaper || DEFAULT_HERO_WALLPAPER}")`);
+      hero.style.setProperty('--hero-mobile-wallpaper', `url("${customMobileWallpaper || DEFAULT_MOBILE_HERO_WALLPAPER}")`);
+    }
+    applyHeroWallpaper();
+
     let chartDistInstance = null;
     let chartMonthlyInstance = null;
     let dashboardMapInstance = null;
@@ -2584,23 +2591,70 @@
       return name;
     }
     // WALLPAPER
-    function openWallpaperModal() { document.getElementById('modal-wallpaper').classList.remove('hidden'); }
-    function closeWallpaperModal() { document.getElementById('modal-wallpaper').classList.add('hidden'); }
-    function saveWallpaperUrl() {
-      const enteredUrl = document.getElementById('wallpaper-url-input').value.trim();
-      // A custom wallpaper applies to both screen sizes; clearing restores the
-      // landscape desktop default and dedicated portrait mobile default.
-      customWallpaper = enteredUrl;
-      if (enteredUrl) localStorage.setItem('akash_wallpaper', enteredUrl);
-      else localStorage.removeItem('akash_wallpaper');
-      const hero = document.getElementById('hero-section');
-      if (hero) {
-        hero.style.setProperty('--hero-desktop-wallpaper', `url("${enteredUrl || DEFAULT_HERO_WALLPAPER}")`);
-        hero.style.setProperty('--hero-mobile-wallpaper', `url("${enteredUrl || DEFAULT_MOBILE_HERO_WALLPAPER}")`);
-      }
-      closeWallpaperModal();
-      alertCustom(enteredUrl ? 'Custom wallpaper applied!' : 'Default device-optimised wallpapers restored!');
+    function openWallpaperModal() {
+      document.getElementById('modal-wallpaper').classList.remove('hidden');
+      const d=document.getElementById('wallpaper-desktop-file'), m=document.getElementById('wallpaper-mobile-file');
+      if(d)d.value=''; if(m)m.value='';
+      document.getElementById('wallpaper-desktop-name').textContent='No new desktop image selected';
+      document.getElementById('wallpaper-mobile-name').textContent='No new mobile image selected';
     }
+    function closeWallpaperModal() { document.getElementById('modal-wallpaper').classList.add('hidden'); }
+    function compressWallpaperFile(file, maxWidth, maxHeight) {
+      return new Promise((resolve,reject)=>{
+        if(!file || !file.type.startsWith('image/')) return reject(new Error('Please choose a valid image file.'));
+        const reader=new FileReader();
+        reader.onerror=()=>reject(new Error('Could not read the selected image.'));
+        reader.onload=()=>{
+          const img=new Image();
+          img.onerror=()=>reject(new Error('This image format could not be opened. Try JPG or PNG.'));
+          img.onload=()=>{
+            const scale=Math.min(1,maxWidth/img.width,maxHeight/img.height);
+            const canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(img.width*scale));
+            canvas.height=Math.max(1,Math.round(img.height*scale));
+            const ctx=canvas.getContext('2d');
+            ctx.drawImage(img,0,0,canvas.width,canvas.height);
+            resolve(canvas.toDataURL('image/jpeg',0.78));
+          };
+          img.src=reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    async function saveWallpaperUrl() {
+      const url=document.getElementById('wallpaper-url-input').value.trim();
+      const desktopFile=document.getElementById('wallpaper-desktop-file').files[0];
+      const mobileFile=document.getElementById('wallpaper-mobile-file').files[0];
+      try {
+        let desktop=customDesktopWallpaper || legacyCustomWallpaper || '';
+        let mobile=customMobileWallpaper || legacyCustomWallpaper || '';
+        if(url){desktop=url;mobile=url;}
+        if(desktopFile) desktop=await compressWallpaperFile(desktopFile,1920,1400);
+        if(mobileFile) mobile=await compressWallpaperFile(mobileFile,1200,2200);
+        if(desktop) localStorage.setItem('akash_wallpaper_desktop',desktop);
+        else localStorage.removeItem('akash_wallpaper_desktop');
+        if(mobile) localStorage.setItem('akash_wallpaper_mobile',mobile);
+        else localStorage.removeItem('akash_wallpaper_mobile');
+        localStorage.removeItem('akash_wallpaper');
+        customDesktopWallpaper=desktop; customMobileWallpaper=mobile;
+        applyHeroWallpaper();
+        closeWallpaperModal();
+        alertCustom('Device wallpapers saved and applied!');
+      } catch(err) {
+        console.error('Wallpaper error:',err);
+        alertCustom(err && err.name==='QuotaExceededError' ? 'Image is too large for browser storage. Choose a smaller image.' : (err.message || 'Could not apply wallpaper.'));
+      }
+    }
+    function resetWallpaperDefaults() {
+      ['akash_wallpaper','akash_wallpaper_desktop','akash_wallpaper_mobile'].forEach(k=>localStorage.removeItem(k));
+      customDesktopWallpaper=''; customMobileWallpaper='';
+      applyHeroWallpaper(); closeWallpaperModal();
+      alertCustom('Default landscape and portrait wallpapers restored!');
+    }
+    document.addEventListener('change',event=>{
+      if(event.target.id==='wallpaper-desktop-file') document.getElementById('wallpaper-desktop-name').textContent=event.target.files[0]?.name || 'No new desktop image selected';
+      if(event.target.id==='wallpaper-mobile-file') document.getElementById('wallpaper-mobile-name').textContent=event.target.files[0]?.name || 'No new mobile image selected';
+    });
 
     let deleteConfirmResolver = null;
     function showDeleteConfirm(title, message) {
