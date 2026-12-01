@@ -543,11 +543,14 @@ function doPost(e) {
       var journeyDistance = localDrive ? localBaseDistance * (localRoundTrip ? 2 : 1) : (Number(p.distance) || 0);
       var journeyName = localDrive ? (localBaseDistance === 0.25 ? "KBT QUICK HOP" : (localBaseDistance === 0.5 ? "KBT LOCAL LOOP" : (journeyNameInput === "KBT LOCAL LOOP" ? "KBT LOCAL LOOP" : "KBT DRIVE"))) : (p.tripName || "");
       var journeyId=String(p.id||"");
+      var duplicateJourney=false;
       if(journeyId && s.getLastRow()>1 && s.getLastColumn()>=13) {
         var knownIds=s.getRange(2,13,s.getLastRow()-1,1).getValues();
-        if(knownIds.some(function(r){return String(r[0])===journeyId;})) break;
+        duplicateJourney=knownIds.some(function(r){return String(r[0])===journeyId;});
       }
-      s.appendRow([p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), localDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), localDrive ? "" : driveLogUpper_(p.destination), driveLogUpper_(journeyName), localDrive ? "" : (p.startOdo!==""?p.startOdo:""), localDrive ? "" : (p.endOdo!==""?p.endOdo:""), journeyDistance, driveLogUpper_(p.notes), time, (localDrive ? localRoundTrip : isRoundTripValue_(p.roundTrip)) ? "TRUE" : "FALSE", localDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || "),journeyId]);
+      if(!duplicateJourney) {
+        s.appendRow([p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), localDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), localDrive ? "" : driveLogUpper_(p.destination), driveLogUpper_(journeyName), localDrive ? "" : (p.startOdo!==""?p.startOdo:""), localDrive ? "" : (p.endOdo!==""?p.endOdo:""), journeyDistance, driveLogUpper_(p.notes), time, (localDrive ? localRoundTrip : isRoundTripValue_(p.roundTrip)) ? "TRUE" : "FALSE", localDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || "),journeyId]);
+      }
     } 
     else if (type === "edit_journey") {
       var s = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
