@@ -1956,6 +1956,12 @@
     function toggleLocalDrive() {
       const localDistance = getSelectedLocalDriveDistance();
       const enabled = localDistance > 0;
+      const roundTripInput = document.getElementById('j-round-trip');
+      if (roundTripInput) {
+        // All preset Kadambathur local drives are always recorded as return journeys.
+        roundTripInput.checked = enabled;
+        roundTripInput.disabled = enabled;
+      }
       const tripNameInput = document.getElementById('j-name');
       if (enabled && tripNameInput) tripNameInput.value = localDistance === 0.25 ? 'KBT QUICK HOP' : (localDistance === 0.5 ? 'KBT LOCAL LOOP' : 'KBT DRIVE');
       if (!enabled && tripNameInput && ['KBT QUICK HOP', 'KBT LOCAL LOOP', 'KBT DRIVE'].includes(tripNameInput.value.trim().toUpperCase())) tripNameInput.value = '';
@@ -1976,8 +1982,9 @@
     function getJourneyDistance() {
       const localDistance = getSelectedLocalDriveDistance();
       if (localDistance > 0) {
-        const roundTrip = !!document.getElementById('j-round-trip')?.checked;
-        return { baseDistance: localDistance, distance: localDistance * (roundTrip ? 2 : 1), roundTrip, localDrive: true, localDistance };
+        // KBT QUICK HOP, KBT LOCAL LOOP and KBT DRIVE are fixed two-way loops.
+        // Their preset values are one-way distances, so always double them.
+        return { baseDistance: localDistance, distance: localDistance * 2, roundTrip: true, localDrive: true, localDistance };
       }
       const direct = Number(document.getElementById('j-dist').value);
       const startOdo = Number(document.getElementById('j-start-odo').value);
@@ -1997,7 +2004,7 @@
       if(!status) return;
       if(result.localDrive) {
         const localName = result.localDistance === 0.25 ? 'KBT QUICK HOP' : (result.localDistance === 0.5 ? 'KBT LOCAL LOOP' : 'KBT DRIVE');
-        status.innerHTML = '<strong class="text-amber-300">' + localName + ' · ' + Number(result.distance.toFixed(2)).toString() + ' KM' + (result.roundTrip ? ' · ROUND TRIP' : ' · ONE WAY') + '</strong>';
+        status.innerHTML = '<strong class="text-amber-300">' + localName + ' · ' + Number(result.distance.toFixed(2)).toString() + ' KM · ROUND TRIP (' + Number(result.localDistance.toFixed(2)).toString() + ' × 2)</strong>';
         return;
       }
       if(result.baseDistance <= 0) {
