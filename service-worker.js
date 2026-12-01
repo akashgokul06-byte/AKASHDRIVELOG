@@ -1,4 +1,4 @@
-const CACHE_NAME = "akash-drivelog-shell-v69";
+const CACHE_NAME = "akash-drivelog-shell-v70";
 const APP_SHELL = [
   "./",
   "./index.html",
