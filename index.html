@@ -983,7 +983,7 @@
 
       cardsHtml += `
         <div class="bg-[#091524] border border-[#132840] p-3 rounded-xl"><div class="text-amber-400 text-sm mb-1"><i class="fa-solid fa-check"></i></div><div class="text-[10px] uppercase font-rajdhani text-slate-400">Trips</div><div class="font-orbitron text-base font-black text-slate-100">${journeys.length}</div></div>
-        <div class="bg-[#091524] border border-[#132840] p-3 rounded-xl"><div class="text-cyan-400 text-sm mb-1"><i class="fa-solid fa-calendar"></i></div><div class="text-[10px] uppercase font-rajdhani text-slate-400">Today</div><div class="font-orbitron text-base font-black text-slate-100">${journeys.filter(j => j.date === new Date().toISOString().split('T')[0]).reduce((sum, j) => sum + Number(j.distance || 0), 0).toFixed(1)}</div></div>
+        <div class="bg-[#091524] border border-[#132840] p-3 rounded-xl"><div class="text-cyan-400 text-sm mb-1"><i class="fa-solid fa-calendar"></i></div><div class="text-[10px] uppercase font-rajdhani text-slate-400">Today</div><div class="font-orbitron text-base font-black text-slate-100">${journeys.filter(j => getJourneyDateParts(j.date).iso === new Date().toISOString().split('T')[0]).reduce((sum, j) => sum + journeyDistanceKm(j), 0).toFixed(1)}</div></div>
         <div class="bg-[#091524] border border-[#132840] p-3 rounded-xl"><div class="text-amber-400 text-sm mb-1"><i class="fa-solid fa-gas-pump"></i></div><div class="text-[10px] uppercase font-rajdhani text-slate-400">Fuel Cost</div><div class="font-orbitron text-base font-black text-slate-100">₹${totalFuelCost.toFixed(0)}</div></div>
       `;
 
@@ -2284,7 +2284,7 @@
       </tr>`;}).join('');
     }
     function populateHistoryYearFilter(){
-      const e=document.getElementById('filter-year');if(!e)return;const cur=e.value||'all';const years=[...new Set(journeys.map(j=>getJourneyDateParts(j.date).year).filter(y=>/^\\d{4}$/.test(y)))].sort().reverse();
+      const e=document.getElementById('filter-year');if(!e)return;const cur=e.value||'all';const years=[...new Set(journeys.map(j=>getJourneyDateParts(j.date).year).filter(y=>y.length===4&&Number.isInteger(Number(y))))].sort().reverse();
       e.innerHTML='<option value="all">All Years</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');e.value=years.includes(cur)?cur:'all';
     }
 
