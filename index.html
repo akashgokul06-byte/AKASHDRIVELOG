@@ -1270,7 +1270,9 @@
       const unassigned=filtered.filter(j=>!getFleetVehicleForJourney(j.vehicle));
       if(unassigned.length)fleetTotals.push({name:'OTHER / UNASSIGNED',km:unassigned.reduce((sum,j)=>sum+journeyDistanceKm(j),0),trips:unassigned.length});
       const activeFleet=fleetTotals.filter(v=>v.trips>0).sort((a,b)=>b.km-a.km);
-      const topFleet=[...fleetTotals].sort((a,b)=>b.trips-a.trips||b.km-a.km)[0];
+      // "Most Used Fleet" follows the same primary metric as KM BY FLEET:
+      // highest total distance in the currently filtered date/trip/fleet range.
+      const topFleet=[...fleetTotals].filter(v=>v.trips>0).sort((a,b)=>b.km-a.km||b.trips-a.trips)[0];
       const setText=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
       setText('analytics-total-km',totalKm.toFixed(2)+' KM');
       setText('analytics-total-trips',String(totalTrips));
