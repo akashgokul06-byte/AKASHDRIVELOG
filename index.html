@@ -3098,7 +3098,19 @@
       const response=await fetch(sheetsWebhookUrl,{cache:'no-store'});
       const data=await response.json();
       const id=String(payload.id||'');
-      const saved=Array.isArray(data.journeys)&&data.journeys.some(j=>String(j.id)===id);
+      const norm=v=>String(v===undefined||v===null?'':v).trim().toLowerCase();
+      const distance=Number(payload.distance||0).toFixed(2);
+      const saved=Array.isArray(data.journeys)&&data.journeys.some(j=>{
+        if(id && String(j.id)===id) return true;
+        // Older deployed Apps Script versions do not write the Journey ID column.
+        // Confirm those records by their stable journey details instead.
+        const sameCore=norm(j.date)===norm(payload.date) &&
+          norm(j.vehicle||'Car Mode')===norm(payload.vehicle||'Car Mode') &&
+          Number(j.distance||0).toFixed(2)===distance;
+        const sameOdo=norm(j.startOdo)===norm(payload.startOdo) && norm(j.endOdo)===norm(payload.endOdo);
+        const sameName=!norm(payload.tripName) || norm(j.tripName)===norm(payload.tripName);
+        return sameCore && sameOdo && sameName;
+      });
       if(data.status!=='success'||!saved) throw new Error('Google Sheets has not confirmed this journey yet. It remains queued on this device.');
       removePendingJourneySync(id);
       return true;
