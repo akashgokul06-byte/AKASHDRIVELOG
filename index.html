@@ -1275,9 +1275,21 @@
       return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
     }
 
+    function getAnalyticsFilterSummary() {
+      const fleetId=document.getElementById('analytics-filter-fleet')?.value||'all';
+      const fleet=fleetId==='all'?'ALL FLEETS':(vehicles.find(v=>String(v.id)===String(fleetId))?.name||'SELECTED FLEET').toLocaleUpperCase();
+      const type=document.getElementById('analytics-filter-type')?.selectedOptions?.[0]?.textContent||'ALL TRIPS';
+      const from=document.getElementById('analytics-filter-from')?.value||'ANY';
+      const to=document.getElementById('analytics-filter-to')?.value||'ANY';
+      const min=document.getElementById('analytics-filter-min-km')?.value||'0';
+      const max=document.getElementById('analytics-filter-max-km')?.value||'NO LIMIT';
+      const search=document.getElementById('analytics-filter-search')?.value||'NONE';
+      return ['FLEET: '+fleet,'TRIP TYPE: '+type.toLocaleUpperCase(),'DATE: '+from+' TO '+to,'DISTANCE: '+min+' TO '+max+' KM','SEARCH: '+search.toLocaleUpperCase()].join(' | ');
+    }
+
     function exportAnalyticsCsv() {
       const rows=getAnalyticsFilteredJourneys();
-      const data=[['DATE','FLEET','TRIP NAME','FROM','VIA','TO','DISTANCE KM','TRIP TYPE','ROUND TRIP']];
+      const data=[['AKASH DRIVELOG ANALYTICS REPORT'],['FILTERS',getAnalyticsFilterSummary()],['TOTAL TRIPS',String(rows.length)],['TOTAL KM',rows.reduce((s,j)=>s+journeyDistanceKm(j),0).toFixed(2)],[],['DATE','FLEET','TRIP NAME','FROM','VIA','TO','DISTANCE KM','TRIP TYPE','ROUND TRIP']];
       rows.forEach(j=>data.push([getJourneyDateParts(j.date).iso,getCurrentFleetDisplayName(j.vehicle),j.tripName||'',j.startPlace||'',journeyStopsInSavedOrder(j).join(' | '),j.destination||'',journeyDistanceKm(j).toFixed(2),isLocalTripJourney(j)?getLocalDriveName(j):'OUTSTATION',isRoundTripJourney(j.roundTrip)?'YES':'NO']));
       const csv='\uFEFF'+data.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
       const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
@@ -1287,8 +1299,18 @@
     function printAnalyticsReport() {
       const rows=getAnalyticsFilteredJourneys(),total=rows.reduce((s,j)=>s+journeyDistanceKm(j),0);
       const popup=window.open('','_blank');if(!popup){alertCustom('ALLOW POPUPS TO PRINT THE ANALYTICS REPORT');return;}
-      const body=rows.map(j=>'<tr><td>'+escapeAnalyticsHtml(formatJourneyDateDisplay(j.date))+'</td><td>'+escapeAnalyticsHtml(getCurrentFleetDisplayName(j.vehicle))+'</td><td>'+escapeAnalyticsHtml(j.tripName||'')+'</td><td>'+escapeAnalyticsHtml(getAnalyticsRouteLabel(j))+'</td><td>'+journeyDistanceKm(j).toFixed(2)+'</td><td>'+ (isRoundTripJourney(j.roundTrip)?'ROUND TRIP':'ONE WAY')+'</td></tr>').join('');
-      popup.document.write('<!doctype html><html><head><title>AKASH DRIVELOG ANALYTICS</title><style>body{font:12px Arial;padding:24px;color:#172033}h1{font-size:20px}p{color:#475569}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#e2e8f0}td:last-child{text-align:right}@media print{button{display:none}}</style></head><body><h1>AKASH DRIVELOG · ANALYTICS REPORT</h1><p>GENERATED '+new Date().toLocaleString()+' · '+rows.length+' TRIPS · '+total.toFixed(2)+' KM</p><button onclick="window.print()">PRINT / SAVE AS PDF</button><table><thead><tr><th>DATE</th><th>FLEET</th><th>TRIP NAME</th><th>ROUTE</th><th>KM</th><th>TRIP TYPE</th></tr></thead><tbody>'+body+'</tbody></table></body></html>');
+      const fleetMap=new Map(),routeMap=new Map();
+      rows.forEach(j=>{
+        const fleet=getCurrentFleetDisplayName(j.vehicle),f=fleetMap.get(fleet)||{name:fleet,trips:0,km:0};f.trips++;f.km+=journeyDistanceKm(j);fleetMap.set(fleet,f);
+        const route=getAnalyticsRouteLabel(j),r=routeMap.get(route)||{name:route,trips:0,km:0};r.trips++;r.km+=journeyDistanceKm(j);routeMap.set(route,r);
+      });
+      const fleetRows=[...fleetMap.values()].sort((a,b)=>b.km-a.km);
+      const maxFleetKm=Math.max(1,...fleetRows.map(f=>f.km));
+      const fleetHtml=fleetRows.map(f=>'<tr><td>'+escapeAnalyticsHtml(f.name)+'</td><td>'+f.trips+'</td><td>'+f.km.toFixed(2)+' KM</td><td><div class="bar"><span style="width:'+Math.max(2,f.km/maxFleetKm*100)+'%"></span></div></td></tr>').join('');
+      const routeRows=[...routeMap.values()].sort((a,b)=>b.trips-a.trips||b.km-a.km).slice(0,15);
+      const routeHtml=routeRows.map(r=>'<tr><td>'+escapeAnalyticsHtml(r.name)+'</td><td>'+r.trips+'</td><td>'+r.km.toFixed(2)+' KM</td><td>'+(r.km/r.trips).toFixed(2)+' KM</td></tr>').join('');
+      const body=rows.map(j=>'<tr><td>'+escapeAnalyticsHtml(formatJourneyDateDisplay(j.date))+'</td><td>'+escapeAnalyticsHtml(getCurrentFleetDisplayName(j.vehicle))+'</td><td>'+escapeAnalyticsHtml(j.tripName||'')+'</td><td>'+escapeAnalyticsHtml(getAnalyticsRouteLabel(j))+'</td><td>'+journeyDistanceKm(j).toFixed(2)+'</td><td>'+(isRoundTripJourney(j.roundTrip)?'ROUND TRIP':'ONE WAY')+'</td></tr>').join('');
+      popup.document.write('<!doctype html><html><head><meta charset="utf-8"><title>AKASH DRIVELOG ANALYTICS</title><style>body{font:12px Arial;padding:24px;color:#172033}h1{font-size:20px;margin-bottom:4px}h2{font-size:14px;margin:24px 0 8px}p{color:#475569}.filters{background:#f1f5f9;padding:10px;border:1px solid #cbd5e1;line-height:1.6}.kpis{display:flex;gap:12px;margin:14px 0}.kpis div{border:1px solid #cbd5e1;padding:10px;flex:1}.kpis strong{display:block;font-size:18px;margin-top:4px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#e2e8f0}td:nth-child(2),td:nth-child(3),td:nth-child(4){text-align:right}.bar{height:9px;background:#e2e8f0;border-radius:8px;overflow:hidden}.bar span{display:block;height:100%;background:#0891b2}@media print{button{display:none}body{padding:8px}}</style></head><body><h1>AKASH DRIVELOG · ANALYTICS REPORT</h1><p>GENERATED '+escapeAnalyticsHtml(new Date().toLocaleString())+'</p><div class="filters"><b>APPLIED FILTERS</b><br>'+escapeAnalyticsHtml(getAnalyticsFilterSummary())+'</div><div class="kpis"><div>TOTAL DISTANCE<strong>'+total.toFixed(2)+' KM</strong></div><div>TOTAL TRIPS<strong>'+rows.length+'</strong></div><div>AVERAGE / TRIP<strong>'+(rows.length?total/rows.length:0).toFixed(2)+' KM</strong></div></div><button onclick="window.print()">PRINT / SAVE AS PDF</button><h2>FLEET PERFORMANCE</h2><table><thead><tr><th>FLEET</th><th>TRIPS</th><th>TOTAL KM</th><th>DISTANCE COMPARISON</th></tr></thead><tbody>'+fleetHtml+'</tbody></table><h2>TOP ROUTES</h2><table><thead><tr><th>ROUTE</th><th>TRIPS</th><th>TOTAL KM</th><th>AVG KM</th></tr></thead><tbody>'+routeHtml+'</tbody></table><h2>FILTERED JOURNEY DETAILS</h2><table><thead><tr><th>DATE</th><th>FLEET</th><th>TRIP NAME</th><th>ROUTE</th><th>KM</th><th>TRIP TYPE</th></tr></thead><tbody>'+body+'</tbody></table></body></html>');
       popup.document.close();
     }
 
