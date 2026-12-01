@@ -1510,20 +1510,20 @@
       alertCustom('Voice details filled in the form. Tap SAVE JOURNEY to save this as an OPEN trip.');
     }
     function parseSingleSentenceStartJourney(spoken) {
-      const raw=String(spoken||'').replace(/,/g,' ').replace(/[.]/g,' ').replace(/\\s+/g,' ').trim();
+      const raw=String(spoken||'').replace(/,/g,' ').replace(/[.]/g,' ').replace(/\s+/g,' ').trim();
       const lower=raw.toLowerCase();
-      const vehicle=detectVehicleFromSpeech(raw)||((/\\bcar\\b/i.test(raw))?'Car':(/\\bactiva\\b/i.test(raw))?'Activa':(/\\bbike\\b/i.test(raw))?'Bike':'');
-      // Split the spoken command at the odometer label first. Speech recognition
-      // may return "10000 125" for "ten thousand one twenty-five".
-      const odoMarker=raw.match(/\\b(?:starting|start|closing|ending|end)\\s+(?:the\\s+)?(?:odometer|reading|kilometers?|kilometres?|km)\\b/i);
-      let odoText=odoMarker ? raw.slice(odoMarker.index+odoMarker[0].length).replace(/^\\s*(?:is|as|of)?\\s*/i,'') : '';
+      const vehicle=detectVehicleFromSpeech(raw)||((/\bcar\b/i.test(raw))?'Car':(/\bactiva\b/i.test(raw))?'Activa':(/\bbike\b/i.test(raw))?'Bike':'');
+      // Split at the odometer label before interpreting the number.
+      // Speech recognition may return "10000 125" for "ten thousand one twenty-five".
+      const odoMarker=raw.match(/\b(?:starting|start|closing|ending|end)\s+(?:the\s+)?(?:odometer|reading|kilometers?|kilometres?|km)\b/i);
+      let odoText=odoMarker ? raw.slice(odoMarker.index+odoMarker[0].length).replace(/^\s*(?:is|as|of)?\s*/i,'') : '';
       if(!odoText){
-        const kmMarker=raw.match(/\\b(?:kilometers?|kilometres?|km)\\s+(.+)$/i);
+        const kmMarker=raw.match(/\b(?:kilometers?|kilometres?|km)\s+(.+)$/i);
         if(kmMarker) odoText=kmMarker[1];
       }
       let startOdo=0;
       if(odoText){
-        const numericParts=[...odoText.matchAll(/\\b\\d{1,7}\\b/g)].map(m=>Number(m[0]));
+        const numericParts=[...odoText.matchAll(/\b\d{1,7}\b/g)].map(m=>Number(m[0]));
         if(numericParts.length>1 && numericParts[0]>=1000 && numericParts[0]<=999999 && numericParts.slice(1).every(n=>n<1000)){
           startOdo=numericParts.reduce((sum,n)=>sum+n,0);
         } else {
@@ -1533,19 +1533,16 @@
       if(!startOdo) startOdo=extractOdometerReading(raw);
       if(!vehicle||!startOdo)return null;
 
-      // The trip name is only the phrase between the vehicle name and the
-      // odometer instruction. Do not allow the final number group to leak in.
+      // Keep the trip name separate from both the vehicle and odometer.
       const beforeOdo=odoMarker ? raw.slice(0,odoMarker.index) : (odoText ? raw.slice(0,raw.toLowerCase().indexOf(odoText.toLowerCase())) : raw);
-      let tripName=beforeOdo;
-      tripName=tripName.replace(/^.*?\\bvehicle\\s+/i,'');
-      tripName=tripName.replace(/^\\s*(?:trip\\s+name\\s+)?/i,'');
+      let tripName=beforeOdo.replace(/^\s*(?:vehicle\s+)?/i,'').replace(/^\s*(?:trip\s+name\s+)?/i,'');
       const vehicleText=String(vehicle||'').trim();
       if(vehicleText){
-        const escaped=vehicleText.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\$&');
-        tripName=tripName.replace(new RegExp('\\\\b'+escaped+'\\\\b','i'),' ');
+        const at=tripName.toLowerCase().indexOf(vehicleText.toLowerCase());
+        if(at>=0) tripName=tripName.slice(0,at)+' '+tripName.slice(at+vehicleText.length);
       }
-      tripName=tripName.replace(/\\b(?:vehicle|trip|name|starting|start|odometer|kilometers?|kilometres?|km)\\b/ig,' ')
-        .replace(/\\s+/g,' ').trim();
+      tripName=tripName.replace(/\b(?:vehicle|trip|name|starting|start|odometer|kilometers?|kilometres?|km)\b/ig,' ')
+        .replace(/\s+/g,' ').trim();
       return {vehicle,tripName:tripName||'Untitled Trip',startOdo};
     }
     async function startJourneyByVoice(forceNew=false) {
