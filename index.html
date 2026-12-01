@@ -366,14 +366,16 @@
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Date</label><input type="date" id="j-date" required class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" /></div>
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Vehicle Mode</label><select id="j-vehicle" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none"></select></div>
             <div class="sm:col-span-2"><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Trip / Route Name</label><input type="text" id="j-name" placeholder="e.g. Office Commute" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" /></div>
-            <div class="sm:col-span-2">
-              <label class="flex items-center gap-3 cursor-pointer bg-gradient-to-r from-amber-500/10 to-cyan-500/5 border border-amber-500/40 rounded-xl p-3">
-                <input type="checkbox" id="j-local-drive" onchange="toggleLocalDrive()" class="w-5 h-5 accent-amber-500" />
-                <span class="flex-1">
-                  <strong class="block text-[11px] font-orbitron tracking-widest text-amber-300">LOCAL TRIP</strong>
-                  <small class="block text-xs font-rajdhani text-slate-400 mt-1">Village travel · fixed distance of 1 KM</small>
-                </span>
-                <strong class="font-orbitron text-sm text-amber-300">+1 KM</strong>
+            <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="flex items-center gap-3 cursor-pointer bg-gradient-to-r from-cyan-500/10 to-[#06101c] border border-cyan-400/40 rounded-xl p-3">
+                <input type="radio" name="j-local-drive-option" id="j-local-drive-half" value="0.5" onchange="toggleLocalDrive()" class="w-5 h-5 accent-cyan-400" />
+                <span class="flex-1"><strong class="block text-[11px] font-orbitron tracking-widest text-cyan-300">KBT QUICK HOP</strong><small class="block text-xs font-rajdhani text-slate-400 mt-1">Short village run · fixed 0.5 KM</small></span>
+                <strong class="font-orbitron text-sm text-cyan-300">0.5 KM</strong>
+              </label>
+              <label class="flex items-center gap-3 cursor-pointer bg-gradient-to-r from-amber-500/10 to-[#06101c] border border-amber-400/40 rounded-xl p-3">
+                <input type="radio" name="j-local-drive-option" id="j-local-drive-one" value="1" onchange="toggleLocalDrive()" class="w-5 h-5 accent-amber-500" />
+                <span class="flex-1"><strong class="block text-[11px] font-orbitron tracking-widest text-amber-300">KBT LOCAL LOOP</strong><small class="block text-xs font-rajdhani text-slate-400 mt-1">Standard village run · fixed 1.0 KM</small></span>
+                <strong class="font-orbitron text-sm text-amber-300">1.0 KM</strong>
               </label>
             </div>
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Start Place</label><input type="text" id="j-start" placeholder="e.g. Kadambathur" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" /></div>
@@ -972,6 +974,10 @@
     function getFleetVehicleForJourney(journeyVehicleName) {
       return vehicles.find(vehicle => vehicleMatchesJourney(vehicle, journeyVehicleName)) || null;
     }
+    function getCurrentFleetDisplayName(journeyVehicleName) {
+      const matched = getFleetVehicleForJourney(journeyVehicleName);
+      return matched ? matched.name : (journeyVehicleName || '-');
+    }
     function getJourneyDateParts(value) {
       if (value instanceof Date && !isNaN(value.getTime())) {
         return { year: String(value.getFullYear()), month: String(value.getMonth() + 1).padStart(2, '0'), day: String(value.getDate()).padStart(2, '0'), iso: [value.getFullYear(), String(value.getMonth()+1).padStart(2,'0'), String(value.getDate()).padStart(2,'0')].join('-') };
@@ -1234,8 +1240,7 @@
       document.getElementById('j-start-odo').value = '';
       document.getElementById('j-end-odo').value = '';
       document.getElementById('j-round-trip').checked = false;
-      const localBox = document.getElementById('j-local-drive');
-      if (localBox) localBox.checked = false;
+      document.querySelectorAll('input[name="j-local-drive-option"]').forEach(el => { el.checked = false; });
       toggleLocalDrive();
       updateJourneyDistancePreview();
 
@@ -1403,8 +1408,9 @@
             !aliases.some(alias => normalizeVehicleName(alias) === normalizeVehicleName(oldName))) aliases.push(oldName);
         const updatedVehicle = { ...oldVehicle, name, aliases, category: cat, sublabel: sub, icon, interval };
         vehicles[index] = updatedVehicle;
+        const renamedKeys = [oldName, ...aliases].map(normalizeVehicleName).filter(Boolean);
         const replaceVehicleName = rows => rows.forEach(row => {
-          if (String(row.vehicle || '').trim().toLocaleUpperCase() === String(oldName).trim().toLocaleUpperCase()) row.vehicle = name;
+          if (renamedKeys.includes(normalizeVehicleName(row.vehicle))) row.vehicle = name;
         });
         replaceVehicleName(journeys);
         replaceVehicleName(fuelLogs);
@@ -1413,14 +1419,14 @@
         cloudActiveJourneys.forEach(row => {
           if (String(row.vehicle || '').trim().toLocaleUpperCase() === String(oldName).trim().toLocaleUpperCase()) row.vehicle = name;
         });
-        if (currentVehicle === oldName) currentVehicle = name;
+        if (renamedKeys.includes(normalizeVehicleName(currentVehicle))) currentVehicle = name;
         localStorage.setItem('akash_journeys', JSON.stringify(journeys));
         localStorage.setItem('akash_fuel', JSON.stringify(fuelLogs));
         localStorage.setItem('akash_maint', JSON.stringify(maintLogs));
         localStorage.setItem('akash_mileage_calculations', JSON.stringify(mileageCalculations));
         localStorage.setItem('akash_active_voice_journeys', JSON.stringify(cloudActiveJourneys));
         localStorage.setItem('akash_vehicles', JSON.stringify(vehicles));
-        syncToSheets('edit_vehicle', { id: editId, oldName, vehicle: updatedVehicle });
+        syncToSheets('edit_vehicle', { id: editId, oldName, oldNames: renamedKeys, vehicle: updatedVehicle });
         closeVehicleModal();
         openManageVehiclesModal();
         initApp();
@@ -1468,30 +1474,35 @@
     }
 
     // JOURNEYS
-    function toggleLocalDrive() {
-      const localDriveEnabled = document.getElementById('j-local-drive')?.checked;
-      const tripNameInput = document.getElementById('j-name');
-      if (localDriveEnabled && tripNameInput && !tripNameInput.value.trim()) {
-        tripNameInput.value = 'KBT DRIVE';
-      }
+    function getSelectedLocalDriveDistance() {
+      const selected = document.querySelector('input[name="j-local-drive-option"]:checked');
+      return selected ? Number(selected.value) : 0;
+    }
 
-      const enabled = document.getElementById('j-local-drive')?.checked || false;
+    function toggleLocalDrive() {
+      const localDistance = getSelectedLocalDriveDistance();
+      const enabled = localDistance > 0;
+      const tripNameInput = document.getElementById('j-name');
+      if (enabled && tripNameInput) tripNameInput.value = localDistance === 0.5 ? 'KBT QUICK HOP' : 'KBT LOCAL LOOP';
       ['j-dist', 'j-start-odo', 'j-end-odo'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         el.disabled = enabled;
         if (enabled) el.value = '';
       });
-      const status = document.getElementById('journey-distance-status');
-      if (status) status.innerHTML = enabled
-        ? '<strong class="text-amber-300">LOCAL TRIP selected: fixed 1.0 KM.</strong>'
-        : 'Distance ready for manual entry.';
-      if (!enabled) updateJourneyDistancePreview();
+      if (enabled) updateJourneyDistancePreview();
+      else {
+        const status = document.getElementById('journey-distance-status');
+        if (status) status.innerHTML = 'Distance ready for manual entry.';
+        updateJourneyDistancePreview();
+      }
     }
 
     function getJourneyDistance() {
-      if (document.getElementById('j-local-drive')?.checked) {
-        return { baseDistance: 1, distance: 1, roundTrip: false, localDrive: true };
+      const localDistance = getSelectedLocalDriveDistance();
+      if (localDistance > 0) {
+        const roundTrip = !!document.getElementById('j-round-trip')?.checked;
+        return { baseDistance: localDistance, distance: localDistance * (roundTrip ? 2 : 1), roundTrip, localDrive: true, localDistance };
       }
       const direct = Number(document.getElementById('j-dist').value);
       const startOdo = Number(document.getElementById('j-start-odo').value);
@@ -1510,7 +1521,7 @@
       const status = document.getElementById('journey-distance-status');
       if(!status) return;
       if(result.localDrive) {
-        status.innerHTML = '<strong class="text-amber-300">LOCAL TRIP selected: fixed 1.0 KM.</strong>';
+        status.innerHTML = '<strong class="text-amber-300">' + (result.localDistance === 0.5 ? 'KBT QUICK HOP' : 'KBT LOCAL LOOP') + ' · ' + result.distance.toFixed(1) + ' KM' + (result.roundTrip ? ' · ROUND TRIP' : ' · ONE WAY') + '</strong>';
         return;
       }
       if(result.baseDistance <= 0) {
@@ -1979,9 +1990,7 @@
         loggedAt: new Date().toISOString(),
         date: document.getElementById('j-date').value,
         vehicle: document.getElementById('j-vehicle').value,
-        tripName: calc.localDrive
-          ? 'KBT DRIVE'
-          : (document.getElementById('j-name').value.trim() || 'Untitled Trip'),
+        tripName: calc.localDrive ? (calc.localDistance === 0.5 ? 'KBT QUICK HOP' : 'KBT LOCAL LOOP') : (document.getElementById('j-name').value.trim() || 'Untitled Trip'),
         startPlace: calc.localDrive ? 'KADAMBATHUR' : document.getElementById('j-start').value.toUpperCase(),
         destination: calc.localDrive ? '' : document.getElementById('j-dest').value.toUpperCase(),
         stops: calcStops.map(x=>String(x||'').trim().toLocaleUpperCase()).filter(Boolean),
@@ -1990,6 +1999,7 @@
         endOdo: document.getElementById('j-end-odo').value,
         roundTrip: !!calc.roundTrip,
         localDrive: !!calc.localDrive,
+        localDistance: calc.localDistance || 0,
         notes: '',
         via: calcStops.map(x=>String(x||'').trim().toLocaleUpperCase()).filter(Boolean)
       };
@@ -2290,7 +2300,7 @@
     function isLocalTripJourney(j) {
       const name = String(j?.tripName || '').trim().toUpperCase();
       return j?.localDrive === true || String(j?.localDrive).toLowerCase() === 'true' ||
-        name === 'KBT DRIVE' || name === 'LOCAL TRIP' || name === 'LOCAL DRIVE';
+        ['KBT DRIVE', 'KBT QUICK HOP', 'KBT LOCAL LOOP', 'LOCAL TRIP', 'LOCAL DRIVE'].includes(name);
     }
 
     // HISTORY — independent vehicle/year/month/date filters.
@@ -2311,9 +2321,9 @@
         .sort(compareJourneysNewestFirst);
       if(!filtered.length){tb.innerHTML='<tr><td colspan="7" class="py-8 px-4 text-center text-slate-500">No journeys match the selected filters.</td></tr>';return;}
       tb.innerHTML=filtered.map(j=>{const s=Array.isArray(j.stops)?j.stops:(Array.isArray(j.via)?j.via:[]);const routeHtml=isLocalTripJourney(j)?'KADAMBATHUR':`${j.startPlace||''}${s.length?' → <span class=\"text-cyan-300\">VIA '+s.join(' → ')+'</span> → ':' → '}${j.destination||''}`;return `<tr class="border-b border-[#132840]/50 hover:bg-[#06101c]/50">
-        <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${formatJourneyDateDisplay(j.date)}</td><td class="py-3 px-4 text-amber-400 font-bold">${j.vehicle}</td><td class="py-3 px-4">${j.tripName||'-'}</td>
+        <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${formatJourneyDateDisplay(j.date)}</td><td class="py-3 px-4 text-amber-400 font-bold">${getCurrentFleetDisplayName(j.vehicle)}</td><td class="py-3 px-4">${j.tripName||'-'}</td>
         <td class="py-3 px-4">${routeHtml}</td>
-        <td class="py-3 px-4 text-cyan-400 font-bold">${Number(j.distance||0).toFixed(1)} KM</td><td class="py-3 px-4 text-amber-300 font-bold">${isLocalTripJourney(j) ? 'LOCAL TRIP' : (isRoundTripJourney(j.roundTrip) ? 'ROUND TRIP' : 'ONE WAY')}</td>
+        <td class="py-3 px-4 text-cyan-400 font-bold">${Number(j.distance||0).toFixed(1)} KM</td><td class="py-3 px-4 text-amber-300 font-bold">${isLocalTripJourney(j) ? ((String(j.tripName||'').toUpperCase()==='KBT QUICK HOP' ? 'LOCAL 0.5 KM' : 'LOCAL 1 KM') + (isRoundTripJourney(j.roundTrip) ? ' · ROUND TRIP' : ' · ONE WAY')) : (isRoundTripJourney(j.roundTrip) ? 'ROUND TRIP' : 'ONE WAY')}</td>
         <td class="py-3 px-4 text-right whitespace-nowrap"><button onclick="openViewJourneyModal(${j.id})" title="View" class="mr-2 text-slate-400 hover:text-cyan-400"><i class="fa-solid fa-eye"></i></button><button onclick="openEditJourneyModal(${j.id})" title="Edit" class="mr-2 text-slate-400 hover:text-amber-400"><i class="fa-solid fa-pen-to-square"></i></button><button onclick="deleteJourney(${j.id},${j.rowIndex||-1})" title="Delete" class="text-slate-400 hover:text-rose-400"><i class="fa-solid fa-trash"></i></button></td>
       </tr>`;}).join('');
     }
@@ -2407,7 +2417,7 @@
       const content = document.getElementById('view-journey-content');
       content.innerHTML = `
         <div><strong class="text-amber-400">Date:</strong> ${escapeJourneyDetail(formatJourneyDateDisplay(j.date))}</div>
-        <div><strong class="text-amber-400">Vehicle:</strong> ${escapeJourneyDetail(j.vehicle)}</div>
+        <div><strong class="text-amber-400">Vehicle:</strong> ${escapeJourneyDetail(getCurrentFleetDisplayName(j.vehicle))}</div>
         <div class="break-words"><strong class="text-amber-400">Trip Name:</strong> ${escapeJourneyDetail(isLocal ? 'KBT DRIVE' : (j.tripName || 'N/A'))}</div>
         ${isLocal ? '' : `<div class="break-words"><strong class="text-amber-400">Start:</strong> ${escapeJourneyDetail(j.startPlace)}</div>`}
         ${stopsHtml}
@@ -2452,12 +2462,15 @@
         journeys[idx].date = document.getElementById('edit-j-date').value;
         journeys[idx].vehicle = document.getElementById('edit-j-vehicle').value;
         const editingLocalDrive = isLocalTripJourney(journeys[idx]);
-        journeys[idx].tripName = editingLocalDrive ? 'KBT DRIVE' : document.getElementById('edit-j-name').value;
+        const originalLocalName = String(journeys[idx].tripName || '').trim().toUpperCase();
+        const localBaseDistance = originalLocalName === 'KBT QUICK HOP' ? 0.5 : 1;
+        journeys[idx].tripName = editingLocalDrive ? (localBaseDistance === 0.5 ? 'KBT QUICK HOP' : 'KBT LOCAL LOOP') : document.getElementById('edit-j-name').value;
         journeys[idx].startPlace = editingLocalDrive ? 'KADAMBATHUR' : document.getElementById('edit-j-start').value.toUpperCase();
         journeys[idx].destination = editingLocalDrive ? '' : document.getElementById('edit-j-dest').value.toUpperCase();
-        if (editingLocalDrive) { journeys[idx].distance = 1; journeys[idx].roundTrip = false; journeys[idx].localDrive = true; }
-        const editBaseDistance = Number(document.getElementById('edit-j-dist').value) || 0;
+        const editBaseDistance = editingLocalDrive ? localBaseDistance : (Number(document.getElementById('edit-j-dist').value) || 0);
         const editRoundTrip = !!document.getElementById('edit-j-round-trip').checked;
+        journeys[idx].localDrive = editingLocalDrive;
+        journeys[idx].localDistance = editingLocalDrive ? localBaseDistance : 0;
         // Persist one canonical value: total KM including the return journey.
         journeys[idx].distance = Number((editRoundTrip ? editBaseDistance * 2 : editBaseDistance).toFixed(1));
         journeys[idx].startOdo = document.getElementById('edit-j-start-odo').value;
