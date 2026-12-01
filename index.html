@@ -1547,8 +1547,9 @@
         updateJourneyDistancePreview();
         const summary='Trip: '+finalDraft.tripName+'\\nVehicle: '+finalDraft.vehicle+'\\nRoute: '+(finalDraft.startPlace||'Not given')+' → '+(finalDraft.stops||[]).join(' → ')+' → '+(finalDraft.destination||'Not given')+'\\nStart: '+startOdo.toLocaleString('en-IN')+' km\\nEnd: '+endOdo.toLocaleString('en-IN')+' km\\nDistance: '+distance+' km';
         const status=document.getElementById('voice-journey-status');if(status)status.textContent='PLEASE REVIEW COMPLETED TRIP BEFORE SAVING · '+summary.replace(/\\n/g,' · ');
-        if(!confirm('Review the recognized details. Save only after your confirmation?\\n\\n'+summary))return;
-        draft.vehicle=finalDraft.vehicle;
+        showJourneyReview('REVIEW COMPLETED JOURNEY',summary,'SAVE JOURNEY').then(confirmed=>{
+          if(!confirmed)return;
+          draft.vehicle=finalDraft.vehicle;
         document.getElementById('j-date').value=draft.date;
         document.getElementById('j-vehicle').value=draft.vehicle;
         document.getElementById('j-name').value=draft.tripName;
@@ -1560,8 +1561,9 @@
         calcStops=Array.isArray(finalDraft.stops)?finalDraft.stops:[];
         document.getElementById('j-round-trip').checked=false;
         updateJourneyDistancePreview();
-        const form=document.querySelector('form[onsubmit="handleJourneySubmit(event)"]');
-        if(form)form.requestSubmit();
+          const form=document.querySelector('form[onsubmit="handleJourneySubmit(event)"]');
+          if(form)form.requestSubmit();
+        });
       });
     }
 
