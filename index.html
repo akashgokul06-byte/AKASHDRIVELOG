@@ -3143,8 +3143,17 @@
               const localBeforeCloud = (()=>{try{return JSON.parse(localStorage.getItem('akash_journeys')||'[]')}catch(e){return []}})();
               if(Array.isArray(localBeforeCloud) && localBeforeCloud.length > data.journeys.length) {
                 localStorage.setItem('akash_journeys_precloud_recovery',JSON.stringify(localBeforeCloud));
+                const journeySignature = j => [j.date||'',String(j.vehicle||'').trim().toLowerCase(),String(j.tripName||'').trim().toLowerCase(),Number(j.distance||0).toFixed(2),String(j.startOdo||''),String(j.endOdo||'')].join('|');
+                const cloudSignatures = new Set(data.journeys.map(journeySignature));
+                localBeforeCloud.forEach(localJourney => {
+                  if(!cloudSignatures.has(journeySignature(localJourney))) {
+                    try { storePendingJourneySync({type:'journey',payload:localJourney}); }
+                    catch(recoveryError) { console.warn('Could not queue local-only journey for recovery:',recoveryError); }
+                  }
+                });
               }
               journeys = data.journeys.slice().sort(compareJourneysNewestFirst);
+              if(getPendingJourneySyncs().length) flushPendingJourneySyncs();
               localStorage.setItem('akash_journeys', JSON.stringify(journeys));
             }
             if(Array.isArray(data.activeJourneys)) {
