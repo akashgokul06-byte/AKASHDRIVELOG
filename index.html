@@ -131,7 +131,7 @@
       box-sizing: border-box;
       background-image: var(--hero-desktop-wallpaper, url('./assets/drivelog-landscape.png'));
       background-position: center center;
-      background-size: 100% 100%;
+      background-size: cover;
       background-repeat: no-repeat;
       background-color: #030712;
       filter: none !important;
@@ -149,7 +149,7 @@
         padding: clamp(12px, 2.5vh, 24px);
         background-image: var(--hero-mobile-wallpaper, url('./assets/drivelog-portrait.png'));
         background-position: center center;
-        background-size: 100% 100%;
+        background-size: cover;
         background-repeat: no-repeat;
         background-color: #030712;
         background-attachment: scroll;
@@ -271,7 +271,7 @@
     }
     @media (max-width: 640px) {
       body.splash-lock #hero-section {
-        background-size: 100% 100% !important;
+        background-size: cover !important;
         background-position: center center !important;
       }
     }
