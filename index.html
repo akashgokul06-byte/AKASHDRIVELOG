@@ -1422,16 +1422,17 @@
       set:function(v){valueDescriptor.set.call(this,v);if(this===source){display.value=isoToDisplay(v);display.classList.remove('drivelog-date-invalid');lastValid=v||'';}}
     });
     display.addEventListener('input',function(){
-      display.value=display.value.replace(/[^0-9-]/g,'').slice(0,10);
-      if(display.value.length===10){
+      const raw=display.value.replace(/\D/g,'').slice(0,8);
+      display.value=raw.length>4 ? raw.slice(0,2)+'-'+raw.slice(2,4)+'-'+raw.slice(4) : (raw.length>2 ? raw.slice(0,2)+'-'+raw.slice(2) : raw);
+      if(raw.length===8){
         const iso=displayToIso(display.value);
-        if(iso){setIso(iso,true);}else{display.classList.add('drivelog-date-invalid');}
-      }else{display.classList.remove('drivelog-date-invalid');}
+        if(iso){display.setCustomValidity('');setIso(iso,true);}else{display.setCustomValidity('ENTER A VALID DATE IN DD-MM-YYYY FORMAT');display.classList.add('drivelog-date-invalid');}
+      }else{display.setCustomValidity('');display.classList.remove('drivelog-date-invalid');}
     });
     display.addEventListener('blur',function(){
-      if(!display.value.trim()){setIso('',true);return;}
+      if(!display.value.trim()){display.setCustomValidity('');setIso('',true);return;}
       const iso=displayToIso(display.value);
-      if(iso){setIso(iso,true);}else{display.classList.add('drivelog-date-invalid');}
+      if(iso){display.setCustomValidity('');setIso(iso,true);}else{display.setCustomValidity('ENTER A VALID DATE IN DD-MM-YYYY FORMAT');display.classList.add('drivelog-date-invalid');}
     });
 
     function render(){
