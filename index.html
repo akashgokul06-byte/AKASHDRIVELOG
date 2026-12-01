@@ -1384,24 +1384,20 @@
     }
     function parseVoiceRoute(text) {
       const raw=String(text||'').replace(/[.,]/g,' ').replace(/\\s+/g,' ').trim();
-      let from='',to='',via='';
       const lower=raw.toLowerCase();
-      const fromAt=lower.indexOf('from ');
-      const base=fromAt>=0?raw.slice(fromAt+5):raw;
-      const lowBase=base.toLowerCase();
-      const viaMatch=lowBase.match(/\\s+(?:via|through)\\s+/);
-      const toMatches=[...lowBase.matchAll(/\\s+to\\s+/g)];
-      const lastTo=toMatches.length?toMatches[toMatches.length-1]:null;
-      if(viaMatch && lastTo && lastTo.index>viaMatch.index){
-        from=base.slice(0,viaMatch.index).trim();
-        via=base.slice(viaMatch.index+viaMatch[0].length,lastTo.index).trim();
-        to=base.slice(lastTo.index+lastTo[0].length).replace(/\\s+(?:starting|start odometer|odometer).*$/i,'').trim();
-      } else if(lastTo){
-        from=base.slice(0,lastTo.index).trim();
-        to=base.slice(lastTo.index+lastTo[0].length).replace(/\\s+(?:starting|start odometer|odometer).*$/i,'').trim();
+      const reached=lower.match(/\\b(?:reached|visited|arrived at|passed through)\\s+(.+?)(?=\\s+(?:next|now going|then going|change destination|destination to)\\b|$)/i);
+      const addNext=lower.match(/\\b(?:add|next stop is|going to)\\s+(.+?)(?:\\s+as (?:my )?(?:next )?stop)?$/i);
+      let from='',to='',via='',stops=[];
+      if(reached) stops=reached[1].split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean);
+      else if(addNext&&!/\\bfrom\\b/.test(lower)) stops=addNext[1].replace(/\\s+as (?:my )?(?:next )?stop$/i,'').split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean);
+      else {
+        const fromAt=lower.indexOf('from '),base=fromAt>=0?raw.slice(fromAt+5):raw,lowBase=base.toLowerCase();
+        const viaMatch=lowBase.match(/\\s+(?:via|through)\\s+/),toMatches=[...lowBase.matchAll(/\\s+to\\s+/g)],lastTo=toMatches.length?toMatches[toMatches.length-1]:null;
+        if(viaMatch&&lastTo&&lastTo.index>viaMatch.index){from=base.slice(0,viaMatch.index).trim();via=base.slice(viaMatch.index+viaMatch[0].length,lastTo.index).trim();to=base.slice(lastTo.index+lastTo[0].length).replace(/\\s+(?:starting|start odometer|odometer).*$/i,'').trim();}
+        else if(lastTo){from=base.slice(0,lastTo.index).trim();to=base.slice(lastTo.index+lastTo[0].length).replace(/\\s+(?:starting|start odometer|odometer).*$/i,'').trim();}
+        stops=via?via.split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean):[];
       }
-      const stops=via?via.split(/\\s*,\\s*|\\s+and\\s+/i).map(x=>x.trim()).filter(Boolean):[];
-      return {from,to,stops,odo:extractOdometerReading(raw)};
+      return {from,to,stops,odo:extractOdometerReading(raw),kind:reached?'visited':(addNext&&!from?'add':'route')};
     }
     function buildAndSaveVoiceStartJourney(vehicleText,tripText,odoText) {
       const vehicle=detectVehicleFromSpeech(vehicleText)||String(vehicleText||'').trim();
@@ -1449,11 +1445,12 @@
       }
       return {vehicle,tripName:tripName||'Untitled Trip',startOdo};
     }
-    function startJourneyByVoice(forceNew=false) {
+    async function startJourneyByVoice(forceNew=false) {
       if(cloudActiveJourneys.length && !forceNew){
-        const choice=chooseUnclosedTrip(cloudActiveJourneys,'An open journey already exists. Select it to continue, or cancel to start a NEW journey.');
+        const choice=await chooseUnclosedTrip(cloudActiveJourneys,'SELECT AN OPEN JOURNEY');
         if(choice){restoreActiveJourney(choice);return;}
-        if(!confirm('Start a NEW journey? All existing open journeys will be kept unchanged.'))return;
+        const ok=await showJourneyReview('START ANOTHER JOURNEY?','Your existing open journeys will remain saved. A separate new journey will be created.','START NEW');
+        if(!ok)return;
       }
       const st=document.getElementById('voice-journey-status');
       if(st)st.textContent='Say one complete sentence, for example: “Car Kothamakkam 90936 kilometers.”';
@@ -1497,9 +1494,9 @@
       if(journeyReviewResolver){const resolve=journeyReviewResolver;journeyReviewResolver=null;resolve(!!confirmed);}
     }
 
-    function updateActiveRouteByVoice() {
+    async function updateActiveRouteByVoice() {
       if(cloudActiveJourneys.length>1){
-        const selected=chooseUnclosedTrip(cloudActiveJourneys,'Choose which open journey you want to update:');
+        const selected=await chooseUnclosedTrip(cloudActiveJourneys,'SELECT JOURNEY TO UPDATE');
         if(!selected)return;
         restoreActiveJourney(selected);
       }
@@ -1508,11 +1505,13 @@
       listenForJourneySpeech(spoken=>{
         const p=parseVoiceRoute(spoken);
         if(!p.from&&!p.to&&!p.stops.length){alertCustom('Please say a route, for example: From KBT to Chennai via Kuthambakkam and Egattur.');return;}
-        const updated={...draft,startPlace:p.from?p.from.toUpperCase():draft.startPlace,destination:p.to?p.to.toUpperCase():draft.destination,stops:p.stops.length?p.stops:draft.stops};
+        const priorStops=Array.isArray(draft.stops)?draft.stops:[],mergedStops=priorStops.slice();
+        p.stops.forEach(stop=>{const clean=stop.trim();if(clean&&!mergedStops.some(x=>String(x).toLowerCase()===clean.toLowerCase()))mergedStops.push(clean);});
+        const updated={...draft,startPlace:p.from?p.from.toUpperCase():draft.startPlace,destination:p.to?p.to.toUpperCase():draft.destination,stops:mergedStops};
         document.getElementById('j-start').value=updated.startPlace||'';
         document.getElementById('j-dest').value=updated.destination||'';
         calcStops=Array.isArray(updated.stops)?updated.stops:[];
-        const summary='FROM: '+(p.from||'Not spoken')+'\nTO: '+(p.to||'Not spoken')+'\nVIA: '+(p.stops.length?p.stops.join(', '):'No via stops spoken');
+        const summary=(p.kind==='visited'?'NEW VISITED STOPS':'NEW ROUTE DETAILS')+'\n'+(p.from?'FROM: '+p.from+'\n':'')+(p.to?'TO: '+p.to+'\n':'')+'ADDED STOPS: '+(p.stops.length?p.stops.join(', '):'None')+'\n\nALL RECORDED VIA STOPS: '+(mergedStops.length?mergedStops.join(' → '):'None yet');
         const status=document.getElementById('voice-journey-status');if(status)status.textContent='ROUTE READY · '+(draft.tripName||'Selected journey')+' · Review only the newly spoken route below.';
         showJourneyReview('CONFIRM ROUTE UPDATE',summary,'SAVE ROUTE').then(confirmed=>{
           if(!confirmed)return;
@@ -1524,9 +1523,9 @@
       });
     }
 
-    function endJourneyByVoice() {
+    async function endJourneyByVoice() {
       if(cloudActiveJourneys.length>1){
-        const selected=chooseUnclosedTrip(cloudActiveJourneys,'Choose which open journey you want to END:');
+        const selected=await chooseUnclosedTrip(cloudActiveJourneys,'SELECT JOURNEY TO END');
         if(!selected)return;
         restoreActiveJourney(selected);
       }
@@ -2191,22 +2190,20 @@
     let cloudActiveJourney = null;
     let cloudActiveJourneys = [];
 
-    function chooseUnclosedTrip(list, message) {
-      const items = Array.isArray(list) ? list : [];
-      if (!items.length) return null;
-      if (items.length === 1) return items[0];
-      const menu = items.map((t, i) =>
-        (i + 1) + '. ' + (t.tripName || 'Untitled Trip') + ' — ' +
-        (t.vehicle || 'Vehicle') + ' — ' + (t.startPlace || '?') + ' → ' +
-        (t.destination || 'Route pending') + ' — Start ' +
-        Number(t.startOdo || 0).toLocaleString('en-IN') + ' km'
-      ).join('\n');
-      const answer = prompt((message || 'Choose an unclosed trip by number:') +
-        '\n\n' + menu + '\n\nEnter a number:');
-      const n = Number(answer);
-      return Number.isInteger(n) && n >= 1 && n <= items.length ? items[n - 1] : null;
+    function chooseUnclosedTrip(list,message) {
+      const items=Array.isArray(list)?list:[];
+      if(!items.length)return Promise.resolve(null);
+      if(items.length===1)return Promise.resolve(items[0]);
+      return new Promise(resolve=>{
+        const modal=document.createElement('div');modal.className='fixed inset-0 z-[130] flex items-center justify-center bg-black/85 backdrop-blur-md p-4';
+        const panel=document.createElement('div');panel.className='w-full max-w-md max-h-[80vh] overflow-y-auto rounded-2xl border border-cyan-400/40 bg-[#091524] p-5 shadow-2xl';
+        const heading=document.createElement('div');heading.className='mb-3 font-orbitron text-sm font-bold text-cyan-300';heading.textContent=message||'SELECT AN OPEN JOURNEY';panel.appendChild(heading);
+        const hint=document.createElement('p');hint.className='mb-3 text-sm text-slate-300';hint.textContent='Choose a journey. All other open journeys remain saved.';panel.appendChild(hint);
+        items.forEach((trip,index)=>{const btn=document.createElement('button');btn.type='button';btn.className='mb-2 w-full rounded-xl border border-cyan-300/25 bg-slate-800 p-3 text-left';const title=document.createElement('div');title.className='font-bold text-amber-300';title.textContent=(index+1)+'. '+(trip.tripName||'Untitled Trip')+' · '+(trip.vehicle||'Vehicle');const info=document.createElement('div');info.className='mt-1 text-xs text-slate-300';info.textContent=(trip.startPlace||'Start pending')+' → '+(trip.destination||'Destination pending')+' · '+Number(trip.startOdo||0).toLocaleString('en-IN')+' km';btn.append(title,info);btn.onclick=()=>{modal.remove();resolve(trip);};panel.appendChild(btn);});
+        const cancel=document.createElement('button');cancel.type='button';cancel.className='mt-2 w-full rounded-xl border border-slate-600 bg-slate-800 px-4 py-3 font-orbitron text-xs font-bold text-slate-200';cancel.textContent='CANCEL';cancel.onclick=()=>{modal.remove();resolve(null);};panel.appendChild(cancel);
+        modal.appendChild(panel);modal.onclick=e=>{if(e.target===modal){modal.remove();resolve(null);}};document.body.appendChild(modal);
+      });
     }
-
     function renderActiveJourneysList() {
       const list=document.getElementById('active-journeys-list');
       const count=document.getElementById('active-journeys-count');
@@ -2258,8 +2255,8 @@
         ? 'ACTIVE JOURNEY · '+(draft.vehicle||'Vehicle')+' · '+(draft.tripName||'Untitled Trip')+' · '+(draft.startPlace||'Start pending')+' → '+(draft.destination||'Destination pending')+' · Start '+Number(draft.startOdo).toLocaleString('en-IN')+' km. Use END JOURNEY when you arrive. Other open journeys remain saved.'
         : 'NO ACTIVE JOURNEY · Tap START JOURNEY to begin a new trip.';
     }
-    function startNewJourneyByVoice() {
-      if(cloudActiveJourneys.length && !confirm('You already have '+cloudActiveJourneys.length+' open journey(s). Start another journey and KEEP the existing ones open?'))return;
+    async function startNewJourneyByVoice() {
+      if(cloudActiveJourneys.length){const ok=await showJourneyReview('START ANOTHER JOURNEY?','You have '+cloudActiveJourneys.length+' open journey(s). They will remain saved.','CONTINUE');if(!ok)return;}
       startJourneyByVoice(true);
     }
     function restoreActiveJourney(draft) {
