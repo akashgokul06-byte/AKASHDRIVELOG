@@ -299,7 +299,7 @@
       <p class="font-rajdhani text-xs sm:text-base font-bold tracking-[0.35em] text-slate-300 uppercase mt-2">PERSONAL DRIVING INTELLIGENCE SYSTEM</p>
       
       <div class="flex justify-center items-center my-6 hero-ignite-wrap">
-        <button type="button" id="ignite-journey-button" onclick="document.getElementById(&quot;hero-section&quot;).classList.add(&quot;hidden&quot;); document.body.classList.remove(&quot;splash-lock&quot;); document.getElementById(&quot;dashboard-section&quot;).classList.remove(&quot;hidden&quot;); try { switchTab(&quot;dashboard&quot;); } catch(e) { console.error(e); } return false;" class="group px-8 py-3.5 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 text-black font-orbitron font-black tracking-widest text-sm sm:text-base rounded-full shadow-[0_0_30px_rgba(245,158,11,0.6)] hover:scale-105 transition-all flex items-center gap-3">
+        <button type="button" id="ignite-journey-button" onclick="goToDashboard()" class="group px-8 py-3.5 bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 text-black font-orbitron font-black tracking-widest text-sm sm:text-base rounded-full shadow-[0_0_30px_rgba(245,158,11,0.6)] hover:scale-105 transition-all flex items-center gap-3">
           <span>IGNITE THE JOURNEY</span>
           <i class="fa-solid fa-circle-arrow-right text-lg"></i>
         </button>
@@ -918,12 +918,17 @@
       document.getElementById('sheets-url-input').value = sheetsWebhookUrl;
       document.getElementById('custom-reminder-email').value = reminderEmail;
       document.getElementById('nav-email-display').innerText = `NOTIFICATION: ${reminderEmail}`;
+      // Render the local dashboard immediately; cloud sync and optional maps must not block the app.
+      initApp();
       if(sheetsWebhookUrl) {
         document.getElementById('sheetBtnStatus').innerText = "Sheets Connected";
-        syncDataFromSheets(false);
+        try {
+          Promise.resolve(syncDataFromSheets(false)).catch(error => console.warn('DriveLog cloud sync skipped:', error));
+        } catch(error) {
+          console.warn('DriveLog cloud sync skipped:', error);
+        }
       }
-      initApp();
-      initMaps();
+      try { initMaps(); } catch(error) { console.warn('DriveLog optional map setup skipped:', error); }
     };
 
     function initMaps() {
