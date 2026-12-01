@@ -1531,7 +1531,7 @@
       if(!status) return;
       if(result.localDrive) {
         const localName = result.localDistance === 0.25 ? 'KBT QUICK HOP' : (result.localDistance === 0.5 ? 'KBT LOCAL LOOP' : 'KBT DRIVE');
-        status.innerHTML = '<strong class="text-amber-300">' + localName + ' · ' + result.distance.toFixed(2).replace(/0$/, '').replace(/\\.$/, '') + ' KM' + (result.roundTrip ? ' · ROUND TRIP' : ' · ONE WAY') + '</strong>';
+        status.innerHTML = '<strong class="text-amber-300">' + localName + ' · ' + Number(result.distance.toFixed(2)).toString() + ' KM' + (result.roundTrip ? ' · ROUND TRIP' : ' · ONE WAY') + '</strong>';
         return;
       }
       if(result.baseDistance <= 0) {
