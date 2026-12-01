@@ -588,6 +588,13 @@
             <h3 class="font-orbitron text-base font-bold text-amber-400">TRIP LOG HISTORY</h3>
             <div class="flex flex-wrap items-center gap-3">
               <select id="filter-vehicle" onchange="renderHistory()" class="bg-[#06101c] border border-[#132840] rounded-xl px-3 py-2 text-xs text-slate-100 outline-none"><option value="all">All Vehicles</option></select>
+              <select id="filter-trip-type" onchange="renderHistory()" title="Local drive and route filters" class="bg-[#06101c] border border-[#132840] rounded-xl px-3 py-2 text-xs text-slate-100 outline-none">
+                <option value="all">All Trip Types</option>
+                <option value="KBT QUICK HOP">KBT QUICK HOP</option>
+                <option value="KBT LOCAL LOOP">KBT LOCAL LOOP</option>
+                <option value="KBT DRIVE">KBT DRIVE</option>
+                <option value="KUTHAMBAKKAM">KUTHAMBAKKAM ROUTES</option>
+              </select>
               <select id="filter-year" onchange="renderHistory()" title="Year" class="bg-[#06101c] border border-[#132840] rounded-xl px-3 py-2 text-xs text-slate-100 outline-none"><option value="all">All Years</option></select>
               <select id="filter-month" onchange="renderHistory()" title="Month" class="bg-[#06101c] border border-[#132840] rounded-xl px-3 py-2 text-xs text-slate-100 outline-none">
                 <option value="all">All Months</option><option value="01">January</option><option value="02">February</option><option value="03">March</option><option value="04">April</option><option value="05">May</option><option value="06">June</option><option value="07">July</option><option value="08">August</option><option value="09">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option>
@@ -2318,10 +2325,16 @@
       if (['KBT QUICK HOP', 'KBT LOCAL LOOP', 'KBT DRIVE'].includes(name)) return name;
       return 'KBT DRIVE';
     }
+    function localDriveDistanceLabel(j) {
+      const name=getLocalDriveName(j);
+      const oneWay=name==='KBT QUICK HOP'?0.25:(name==='KBT LOCAL LOOP'?0.5:1);
+      const shown=isRoundTripJourney(j.roundTrip)?oneWay*2:oneWay;
+      return 'LOCAL '+shown.toFixed(2)+' KM';
+    }
 
     // HISTORY — independent vehicle/year/month/date filters.
     function renderHistory(){
-      const fv=document.getElementById('filter-vehicle')?.value||'all', fy=document.getElementById('filter-year')?.value||'all', fm=document.getElementById('filter-month')?.value||'all', fd=document.getElementById('filter-date')?.value||'', tb=document.getElementById('history-table-body');
+      const fv=document.getElementById('filter-vehicle')?.value||'all', ft=document.getElementById('filter-trip-type')?.value||'all', fy=document.getElementById('filter-year')?.value||'all', fm=document.getElementById('filter-month')?.value||'all', fd=document.getElementById('filter-date')?.value||'', tb=document.getElementById('history-table-body');
       if(!tb)return;
       populateHistoryYearFilter();
       const filtered=journeys
@@ -2332,14 +2345,17 @@
           const yearMatches=fy==='all'||parts.year===fy;
           const monthMatches=fm==='all'||parts.month===fm;
           const dateMatches=!fd||parts.iso===fd;
-          return vehicleMatches&&yearMatches&&monthMatches&&dateMatches;
+          const localName=getLocalDriveName(j);
+          const routeText=[j.startPlace,j.destination,j.tripName,...(Array.isArray(j.stops)?j.stops:[]),...(Array.isArray(j.via)?j.via:[])].join(' ').toUpperCase();
+          const tripTypeMatches=ft==='all'||(ft==='KUTHAMBAKKAM' ? routeText.includes('KUTHAMBAKKAM') : isLocalTripJourney(j)&&localName===ft);
+          return vehicleMatches&&tripTypeMatches&&yearMatches&&monthMatches&&dateMatches;
         })
         .sort(compareJourneysNewestFirst);
       if(!filtered.length){tb.innerHTML='<tr><td colspan="7" class="py-8 px-4 text-center text-slate-500">No journeys match the selected filters.</td></tr>';return;}
       tb.innerHTML=filtered.map(j=>{const s=Array.isArray(j.stops)?j.stops:(Array.isArray(j.via)?j.via:[]);const routeHtml=isLocalTripJourney(j)?'KADAMBATHUR':`${j.startPlace||''}${s.length?' → <span class=\"text-cyan-300\">VIA '+s.join(' → ')+'</span> → ':' → '}${j.destination||''}`;return `<tr class="border-b border-[#132840]/50 hover:bg-[#06101c]/50">
         <td class="py-3 px-4 text-slate-300 whitespace-nowrap">${formatJourneyDateDisplay(j.date)}</td><td class="py-3 px-4 text-amber-400 font-bold">${getCurrentFleetDisplayName(j.vehicle)}</td><td class="py-3 px-4">${j.tripName||'-'}</td>
         <td class="py-3 px-4">${routeHtml}</td>
-        <td class="py-3 px-4 text-cyan-400 font-bold">${Number(j.distance||0).toFixed(1)} KM</td><td class="py-3 px-4 text-amber-300 font-bold">${isLocalTripJourney(j) ? ((String(j.tripName||'').toUpperCase()==='KBT QUICK HOP' ? 'LOCAL 0.5 KM' : 'LOCAL 1 KM') + (isRoundTripJourney(j.roundTrip) ? ' · ROUND TRIP' : ' · ONE WAY')) : (isRoundTripJourney(j.roundTrip) ? 'ROUND TRIP' : 'ONE WAY')}</td>
+        <td class="py-3 px-4 text-cyan-400 font-bold">${Number(j.distance||0).toFixed(1)} KM</td><td class="py-3 px-4 text-amber-300 font-bold">${isLocalTripJourney(j) ? (localDriveDistanceLabel(j) + (isRoundTripJourney(j.roundTrip) ? ' · ROUND TRIP' : ' · ONE WAY')) : (isRoundTripJourney(j.roundTrip) ? 'ROUND TRIP' : 'ONE WAY')}</td>
         <td class="py-3 px-4 text-right whitespace-nowrap"><button onclick="openViewJourneyModal(${j.id})" title="View" class="mr-2 text-slate-400 hover:text-cyan-400"><i class="fa-solid fa-eye"></i></button><button onclick="openEditJourneyModal(${j.id})" title="Edit" class="mr-2 text-slate-400 hover:text-amber-400"><i class="fa-solid fa-pen-to-square"></i></button><button onclick="deleteJourney(${j.id},${j.rowIndex||-1})" title="Delete" class="text-slate-400 hover:text-rose-400"><i class="fa-solid fa-trash"></i></button></td>
       </tr>`;}).join('');
     }
@@ -2349,8 +2365,8 @@
     }
 
     function clearHistoryFilters() {
-      const v=document.getElementById('filter-vehicle'), y=document.getElementById('filter-year'), m=document.getElementById('filter-month'), d=document.getElementById('filter-date');
-      if(v)v.value='all'; if(y)y.value='all'; if(m)m.value='all'; if(d)d.value=''; renderHistory();
+      const v=document.getElementById('filter-vehicle'), t=document.getElementById('filter-trip-type'), y=document.getElementById('filter-year'), m=document.getElementById('filter-month'), d=document.getElementById('filter-date');
+      if(v)v.value='all'; if(t)t.value='all'; if(y)y.value='all'; if(m)m.value='all'; if(d)d.value=''; renderHistory();
     }
 
     function journeyStopsInSavedOrder(j) {
