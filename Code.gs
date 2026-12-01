@@ -578,7 +578,7 @@ function doPost(e) {
       if (fleetIndex < 0) throw new Error("Fleet vehicle not found in the Vehicles sheet.");
       var fleetRow = fleetIndex + 2;
       fleetSheet.getRange(fleetRow, 2, 1, 4).setValues([[newName, vehicle.category || "car", driveLogUpper_(vehicle.sublabel), Number(vehicle.interval) || 5000]]);
-      if (oldName && oldName.toUpperCase() !== newName.toUpperCase()) {
+      if (oldName && oldName !== newName) {
         updateVehicleNameInLogSheet_(ss, "Journeys", 2, oldName, newName);
         updateVehicleNameInLogSheet_(ss, "Fuel_Logs", 2, oldName, newName);
         updateVehicleNameInLogSheet_(ss, "Maintenance_Logs", 2, oldName, newName);
