@@ -1574,8 +1574,9 @@
       if(window.pendingVoiceStartDraft) {
         const draft=window.pendingVoiceStartDraft;
         if(!sheetsWebhookUrl){alertCustom('Connect Google Sheets before starting a trip.');return;}
-        if(!confirm('Start this journey and keep it open?\n\nVehicle: '+draft.vehicle+'\nTrip: '+draft.tripName+'\nStarting odometer: '+draft.startOdo+' km'))return;
-        window.pendingVoiceStartDraft=null;
+        showJourneyReview('CONFIRM NEW JOURNEY','Vehicle: '+draft.vehicle+'\nTrip: '+draft.tripName+'\nStarting odometer: '+draft.startOdo+' km','SAVE JOURNEY').then(confirmed=>{
+          if(!confirmed)return;
+          window.pendingVoiceStartDraft=null;
         fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_start',payload:draft})})
           .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
           .then(data=>{
@@ -1590,6 +1591,7 @@
             alertCustom('Journey started and saved as an OPEN trip. Add route updates or close it when finished.');
           })
           .catch(err=>{console.error(err);window.pendingVoiceStartDraft=draft;alertCustom('Google Sheets did not confirm the new open trip. Please check Sync Cloud before retrying.');});
+        });
         return;
       }
       const calc = getJourneyDistance();
@@ -2272,13 +2274,9 @@
       setActiveJourneyUI(draft);
     }
     function askActiveJourneyChoice(draft) {
-      if(!draft)return;
-      const summary='Vehicle: '+(draft.vehicle||'')+'\\nRoute: '+(draft.startPlace||'')+' → '+(draft.destination||'')+'\\nStarting odometer: '+Number(draft.startOdo).toLocaleString('en-IN')+' km';
-      if(confirm('An active trip already exists.\\n\\n'+summary+'\\n\\nOK = CONTINUE this trip\\nCancel = START A NEW TRIP')){
-        restoreActiveJourney(draft);
-      } else if(confirm('Starting a new trip will replace the active trip details. Do you want to proceed?')){
-        fetch(sheetsWebhookUrl,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({type:'active_journey_clear',payload:{reason:'replaced_by_new_trip'}})}).then(()=>{setActiveJourneyUI(null);localStorage.removeItem('akash_active_voice_journey');}).catch(console.error);
-      } else { restoreActiveJourney(draft); }
+      if(!draft)return Promise.resolve(false);
+      const summary='Vehicle: '+(draft.vehicle||'')+'\nRoute: '+(draft.startPlace||'')+' → '+(draft.destination||'')+'\nStarting odometer: '+Number(draft.startOdo).toLocaleString('en-IN')+' km';
+      return showJourneyReview('OPEN JOURNEY FOUND',summary+'\n\nContinue this journey? Existing data will remain untouched unless you choose an action.','CONTINUE').then(ok=>{if(ok)restoreActiveJourney(draft);return ok;});
     }
     function detectVehicleFromSpeech(spoken) {
       const t=String(spoken||'').toLowerCase();
