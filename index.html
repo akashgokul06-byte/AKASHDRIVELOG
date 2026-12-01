@@ -1451,6 +1451,11 @@
       });
     }
     function updateActiveRouteByVoice() {
+      if(cloudActiveJourneys.length>1){
+        const selected=chooseUnclosedTrip(cloudActiveJourneys,'Choose which open journey you want to update:');
+        if(!selected)return;
+        restoreActiveJourney(selected);
+      }
       const draft=cloudActiveJourney;
       if(!draft){alertCustom('There is no active trip to update.');return;}
       listenForJourneySpeech(spoken=>{
@@ -1471,6 +1476,11 @@
     }
 
     function endJourneyByVoice() {
+      if(cloudActiveJourneys.length>1){
+        const selected=chooseUnclosedTrip(cloudActiveJourneys,'Choose which open journey you want to END:');
+        if(!selected)return;
+        restoreActiveJourney(selected);
+      }
       const draft=cloudActiveJourney||(()=>{try{return JSON.parse(localStorage.getItem('akash_active_voice_journey')||'null')}catch(e){return null}})();
       if(!draft){alertCustom('No active journey found. Start a journey first.');return;}
       listenForJourneySpeech(spoken=>{
