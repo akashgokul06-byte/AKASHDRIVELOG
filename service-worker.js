@@ -1,10 +1,11 @@
-const CACHE_NAME = "akash-drivelog-shell-v25";
+const CACHE_NAME = "akash-drivelog-shell-v26";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icons/drivelog-icon.svg",
-  "./assets/drivelog-mobile-hero.jpg"
+  "./assets/hero-desktop.jpg",
+  "./assets/hero-mobile.jpg"
 ];
 
 self.addEventListener("install", event => {
