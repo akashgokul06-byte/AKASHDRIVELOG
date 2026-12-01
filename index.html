@@ -538,9 +538,15 @@
 
       <!-- ANALYTICS TAB -->
       <div id="tab-content-analytics" class="hidden space-y-6">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="bg-[#091524] border border-[#132840] p-5 sm:p-6 rounded-2xl shadow-xl"><h3 class="font-orbitron text-sm font-bold text-amber-400 mb-4">Distance Breakdown by Vehicle</h3><canvas id="chart-distance" height="200"></canvas></div>
-          <div class="bg-[#091524] border border-[#132840] p-5 sm:p-6 rounded-2xl shadow-xl"><h3 class="font-orbitron text-sm font-bold text-cyan-400 mb-4">Monthly KM Traveled</h3><canvas id="chart-monthly" height="200"></canvas></div>
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          <div class="bg-[#091524] border border-[#17334a] rounded-2xl p-4"><div class="text-[10px] font-orbitron text-slate-400">TOTAL DISTANCE</div><div id="analytics-total-km" class="font-orbitron text-xl sm:text-2xl font-black text-cyan-300 mt-2">0.00 KM</div></div>
+          <div class="bg-[#091524] border border-[#17334a] rounded-2xl p-4"><div class="text-[10px] font-orbitron text-slate-400">TOTAL TRIPS</div><div id="analytics-total-trips" class="font-orbitron text-xl sm:text-2xl font-black text-amber-400 mt-2">0</div></div>
+          <div class="bg-[#091524] border border-[#17334a] rounded-2xl p-4"><div class="text-[10px] font-orbitron text-slate-400">AVERAGE PER TRIP</div><div id="analytics-average-trip" class="font-orbitron text-xl sm:text-2xl font-black text-emerald-300 mt-2">0.00 KM</div></div>
+          <div class="bg-[#091524] border border-[#17334a] rounded-2xl p-4"><div class="text-[10px] font-orbitron text-slate-400">MOST USED FLEET</div><div id="analytics-top-fleet" class="font-orbitron text-base sm:text-lg font-black text-rose-300 mt-2">—</div></div>
+        </div>
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <div class="bg-[#091524] border border-[#132840] p-5 sm:p-6 rounded-2xl shadow-xl"><h3 class="font-orbitron text-sm font-bold text-amber-400 mb-4">KM BY VEHICLE — COMPARISON</h3><canvas id="chart-distance" height="250"></canvas></div>
+          <div class="bg-[#091524] border border-[#132840] p-5 sm:p-6 rounded-2xl shadow-xl"><h3 class="font-orbitron text-sm font-bold text-cyan-400 mb-4">MONTHLY KM TREND</h3><canvas id="chart-monthly" height="250"></canvas></div>
         </div>
       </div>
 
@@ -576,13 +582,6 @@
             <div><h4 class="font-orbitron text-sm font-bold text-cyan-400">PAST MILEAGE CALCULATIONS</h4><p class="text-[11px] font-rajdhani text-slate-500">Showing saved records for the selected vehicle.</p></div>
             <select id="calc-history-vehicle" onchange="renderMileageHistory()" class="bg-[#06101c] border border-[#132840] rounded-xl px-3 py-2 text-xs text-slate-100 outline-none"></select>
           </div>
-          <div id="history-filter-summary" class="flex flex-wrap items-center justify-between gap-3 mb-3 rounded-xl border border-[#17334a] bg-[#071421] px-4 py-3">
-            <div class="text-[10px] font-orbitron font-bold tracking-wider text-slate-400">FILTERED RESULTS</div>
-            <div class="flex items-center gap-5">
-              <div><span class="text-[10px] uppercase text-slate-500 mr-2">Trips</span><strong id="history-filter-trip-count" class="font-orbitron text-sm text-amber-400">0</strong></div>
-              <div><span class="text-[10px] uppercase text-slate-500 mr-2">Total KM</span><strong id="history-filter-total-km" class="font-orbitron text-sm text-cyan-300">0.00 KM</strong></div>
-            </div>
-          </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs sm:text-sm font-rajdhani">
               <thead><tr class="border-b border-[#132840] text-slate-400 uppercase font-orbitron">
@@ -615,6 +614,13 @@
               </select>
               <input type="date" id="filter-date" onchange="renderHistory()" title="Exact date" class="bg-[#06101c] border border-[#132840] rounded-xl px-3 py-2 text-xs text-slate-100 outline-none" />
               <button type="button" onclick="clearHistoryFilters()" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-xs font-orbitron font-bold text-slate-300"><i class="fa-solid fa-filter-circle-xmark mr-1"></i> Clear</button>
+            </div>
+          </div>
+          <div id="history-filter-summary" class="flex flex-wrap items-center justify-between gap-3 mb-3 rounded-xl border border-[#17334a] bg-[#071421] px-4 py-3">
+            <div class="text-[10px] font-orbitron font-bold tracking-wider text-slate-400">FILTERED RESULTS</div>
+            <div class="flex items-center gap-5">
+              <div><span class="text-[10px] uppercase text-slate-500 mr-2">Trips</span><strong id="history-filter-trip-count" class="font-orbitron text-sm text-amber-400">0</strong></div>
+              <div><span class="text-[10px] uppercase text-slate-500 mr-2">Total KM</span><strong id="history-filter-total-km" class="font-orbitron text-sm text-cyan-300">0.00 KM</strong></div>
             </div>
           </div>
           <div class="overflow-x-auto">
@@ -1071,56 +1077,62 @@
       const ctxMonthly = document.getElementById('chart-monthly');
       if(!ctxDist || !ctxMonthly) return;
 
-      const vehicleNames = vehicles.map(v => v.name);
-      const vehicleKm = vehicles.map(v => journeys.filter(j => vehicleMatchesJourney(v, j.vehicle)).reduce((sum, j) => sum + journeyDistanceKm(j), 0));
-      const unassignedKm = journeys.filter(j => !getFleetVehicleForJourney(j.vehicle)).reduce((sum, j) => sum + journeyDistanceKm(j), 0);
-      if (unassignedKm > 0) { vehicleNames.push('Other / Unassigned'); vehicleKm.push(unassignedKm); }
+      const totalKm=journeys.reduce((sum,j)=>sum+journeyDistanceKm(j),0);
+      const totalTrips=journeys.length;
+      const avgKm=totalTrips?totalKm/totalTrips:0;
+      const fleetTotals=vehicles.map(v=>({
+        name:getCurrentFleetDisplayName(v.name),
+        km:journeys.filter(j=>vehicleMatchesJourney(v,j.vehicle)).reduce((sum,j)=>sum+journeyDistanceKm(j),0),
+        trips:journeys.filter(j=>vehicleMatchesJourney(v,j.vehicle)).length
+      }));
+      const unassigned=journeys.filter(j=>!getFleetVehicleForJourney(j.vehicle));
+      if(unassigned.length)fleetTotals.push({name:'OTHER / UNASSIGNED',km:unassigned.reduce((sum,j)=>sum+journeyDistanceKm(j),0),trips:unassigned.length});
+      const topFleet=[...fleetTotals].sort((a,b)=>b.km-a.km)[0];
+      const setText=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+      setText('analytics-total-km',totalKm.toFixed(2)+' KM');
+      setText('analytics-total-trips',String(totalTrips));
+      setText('analytics-average-trip',avgKm.toFixed(2)+' KM');
+      setText('analytics-top-fleet',topFleet&&topFleet.km>0?topFleet.name:'—');
 
-      if(chartDistInstance) chartDistInstance.destroy();
-      chartDistInstance = new Chart(ctxDist, {
-        type: 'doughnut',
-        data: {
-          labels: vehicleNames,
-          datasets: [{
-            data: vehicleKm,
-            backgroundColor: ['#f59e0b', '#06b6d4', '#10b981', '#6366f1', '#ec4899']
-          }]
+      const activeFleet=fleetTotals.filter(v=>v.km>0).sort((a,b)=>b.km-a.km);
+      if(chartDistInstance)chartDistInstance.destroy();
+      chartDistInstance=new Chart(ctxDist,{
+        type:'bar',
+        data:{
+          labels:activeFleet.length?activeFleet.map(v=>v.name):['NO DATA'],
+          datasets:[{label:'TOTAL KM',data:activeFleet.length?activeFleet.map(v=>Number(v.km.toFixed(2))):[0],backgroundColor:'#06b6d4',borderRadius:7,barThickness:22}]
         },
-        options: {
-          responsive: true,
-          plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { family: 'Rajdhani', size: 12 } } } }
+        options:{
+          indexAxis:'y',responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>Number(c.raw).toFixed(2)+' KM'}}},
+          scales:{
+            x:{beginAtZero:true,ticks:{color:'#94a3b8',callback:v=>v+' KM',font:{family:'Rajdhani'}},grid:{color:'#132840'}},
+            y:{ticks:{color:'#cbd5e1',font:{family:'Rajdhani',size:12}},grid:{display:false}}
+          }
         }
       });
 
-      const monthsMap = {};
-      journeys.forEach(j => {
-        if(j.date) {
-          const parts = getJourneyDateParts(j.date);
-          const m = parts.year && parts.month ? parts.year + '-' + parts.month : '';
-          if (m) monthsMap[m] = (monthsMap[m] || 0) + journeyDistanceKm(j);
-        }
+      const monthsMap={};
+      journeys.forEach(j=>{
+        const p=getJourneyDateParts(j.date);
+        const key=p.year&&p.month?p.year+'-'+p.month:'';
+        if(key)monthsMap[key]=(monthsMap[key]||0)+journeyDistanceKm(j);
       });
-      const sortedMonths = Object.keys(monthsMap).sort();
-      const monthValues = sortedMonths.map(m => monthsMap[m]);
-
-      if(chartMonthlyInstance) chartMonthlyInstance.destroy();
-      chartMonthlyInstance = new Chart(ctxMonthly, {
-        type: 'bar',
-        data: {
-          labels: sortedMonths.length > 0 ? sortedMonths : ['No Data'],
-          datasets: [{
-            label: 'KM Traveled',
-            data: monthValues.length > 0 ? monthValues : [0],
-            backgroundColor: '#06b6d4',
-            borderRadius: 6
-          }]
+      const months=Object.keys(monthsMap).sort();
+      const monthValues=months.map(m=>Number(monthsMap[m].toFixed(2)));
+      if(chartMonthlyInstance)chartMonthlyInstance.destroy();
+      chartMonthlyInstance=new Chart(ctxMonthly,{
+        type:'line',
+        data:{
+          labels:months.length?months:['NO DATA'],
+          datasets:[{label:'KM TRAVELED',data:monthValues.length?monthValues:[0],borderColor:'#06b6d4',backgroundColor:'rgba(6,182,212,0.14)',fill:true,tension:0.3,pointRadius:4,pointHoverRadius:6}]
         },
-        options: {
-          responsive: true,
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { color: '#94a3b8', font: { family: 'Rajdhani' } }, grid: { color: '#132840' } },
-            y: { ticks: { color: '#94a3b8', font: { family: 'Rajdhani' } }, grid: { color: '#132840' } }
+        options:{
+          responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>Number(c.raw).toFixed(2)+' KM'}}},
+          scales:{
+            x:{ticks:{color:'#94a3b8',font:{family:'Rajdhani'}},grid:{color:'#132840'}},
+            y:{beginAtZero:true,ticks:{color:'#94a3b8',callback:v=>v+' KM',font:{family:'Rajdhani'}},grid:{color:'#132840'}}
           }
         }
       });
