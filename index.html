@@ -3087,8 +3087,14 @@
     }
     function fetchSheetsJsonp(url) {
       return new Promise((resolve, reject) => {
-        const callbackName = 'driveLogCallback_' + Date.now() + '_' +
-          Math.random().toString(36).slice(2, 10);
+        // Google Apps Script accepts the verified letters-only callback format.
+        // Convert timestamp and random digits to letters so the callback name
+        // contains alphabetic characters only, while remaining unique per request.
+        const lettersOnly = value => value.replace(/[0-9]/g, digit =>
+          String.fromCharCode(97 + Number(digit)));
+        const callbackName = 'driveLogCallback' +
+          lettersOnly(Date.now().toString(36)) +
+          lettersOnly(Math.random().toString(36).slice(2, 10));
         const script = document.createElement('script');
         let completed = false;
         let timeoutId;
