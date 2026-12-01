@@ -1278,6 +1278,7 @@
     let pendingJourneySpeechCallback = null;
     let journeySpeechFinalText = '';
     let journeySpeechInterimText = '';
+    let journeySpeechTranscriptHistory = '';
     let journeySpeechError = '';
     function setJourneyListeningUI(isListening, message) {
       const status=document.getElementById('voice-journey-status');
@@ -1292,7 +1293,11 @@
     }
     function renderJourneyTranscript(){
       const el=document.getElementById('voice-live-transcript');
-      if(el){const value=(journeySpeechFinalText+' '+journeySpeechInterimText).trim();el.textContent=value||'Listening… your words will appear here.';}
+      if(el){
+        const current=(journeySpeechFinalText+' '+journeySpeechInterimText).trim();
+        const value=[journeySpeechTranscriptHistory,current].filter(Boolean).join('\\n');
+        el.textContent=value||'Your dictated words will appear here.';
+      }
     }
     function stopJourneySpeech(){
       if(activeJourneyRecognition){try{activeJourneyRecognition.stop();}catch(e){}}
@@ -1302,6 +1307,7 @@
       journeySpeechFinalText='';
       journeySpeechInterimText='';
       journeySpeechError='';
+      // Keep the previous recognized words visible when the next journey field is requested.
       renderJourneyTranscript();
       setJourneyListeningUI(false,'Ready. Tap START MIC, dictate your answer, then tap STOP MIC.');
     }
@@ -1344,8 +1350,12 @@
       rec.onend=()=>{
         if(activeJourneyRecognition===rec)activeJourneyRecognition=null;
         setJourneyListeningUI(false,journeySpeechError||'Microphone stopped. Review the recognized text below.');
+        // Keep interim words too: some mobile speech services never send a final result before STOP.
         const spoken=(journeySpeechFinalText+' '+journeySpeechInterimText).trim();
         journeySpeechInterimText='';
+        if(spoken){
+          journeySpeechTranscriptHistory=[journeySpeechTranscriptHistory,spoken].filter(Boolean).join('\\n');
+        }
         renderJourneyTranscript();
         if(journeySpeechError)return;
         if(spoken&&pendingJourneySpeechCallback){
