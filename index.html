@@ -253,8 +253,9 @@
               <div class="flex items-center gap-3"><div class="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-300/25 bg-cyan-300/10 text-cyan-300"><i class="fa-solid fa-microphone text-lg"></i></div><div><div class="font-orbitron text-sm font-bold text-white">VOICE JOURNEY LOG</div><p class="text-[11px] text-slate-400">Start with vehicle, trip name and starting KM. Add route details whenever you know them, then dictate closing KM.</p></div></div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button type="button" id="voice-start-trip" onclick="startJourneyByVoice()" class="rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-4 text-left text-amber-200 hover:bg-amber-300/20"><span class="block text-xs font-orbitron font-bold">01 · START JOURNEY</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Vehicle → Trip name → Start KM</span></button>
-                <button type="button" id="voice-update-route" onclick="updateActiveRouteByVoice()" class="rounded-xl border border-violet-300/40 bg-violet-300/10 px-4 py-4 text-left text-violet-200 hover:bg-violet-300/20"><span class="block text-xs font-orbitron font-bold">02 · UPDATE ROUTE</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Dictate From, To and Via anytime</span></button>
-                <button type="button" id="voice-end-trip" onclick="endJourneyByVoice()" class="rounded-xl border border-cyan-300/40 bg-cyan-300/10 px-4 py-4 text-left text-cyan-200 hover:bg-cyan-300/20"><span class="block text-xs font-orbitron font-bold">03 · END JOURNEY</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Closing KM + route updates</span></button>
+                <button type="button" id="voice-new-trip" onclick="startNewJourneyByVoice()" class="hidden rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-4 text-left text-amber-200 hover:bg-amber-300/20"><span class="block text-xs font-orbitron font-bold">NEW JOURNEY</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-plus mr-2"></i>Start another trip without closing the active one</span></button>
+                <button type="button" id="voice-update-route" onclick="updateActiveRouteByVoice()" class="hidden rounded-xl border border-violet-300/40 bg-violet-300/10 px-4 py-4 text-left text-violet-200 hover:bg-violet-300/20"><span class="block text-xs font-orbitron font-bold">02 · UPDATE ROUTE</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Dictate From, To and Via anytime</span></button>
+                <button type="button" id="voice-end-trip" onclick="endJourneyByVoice()" class="hidden rounded-xl border border-cyan-300/40 bg-cyan-300/10 px-4 py-4 text-left text-cyan-200 hover:bg-cyan-300/20"><span class="block text-xs font-orbitron font-bold">03 · END JOURNEY</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Closing KM + route updates</span></button>
               </div>
               <div id="voice-journey-status" aria-live="polite" class="rounded-xl bg-black/20 p-3 text-xs text-slate-300">Ready. Tap a voice action and speak after the Listening indicator appears.</div>
               <div class="flex flex-wrap items-center gap-2">
@@ -1429,8 +1430,12 @@
       }
       return {vehicle,tripName:tripName||'Untitled Trip',startOdo};
     }
-    function startJourneyByVoice() {
-      if(cloudActiveJourneys.length){ const choice=chooseUnclosedTrip(cloudActiveJourneys,'You have unclosed trips. Select one to continue, or cancel to start a NEW trip.'); if(choice){restoreActiveJourney(choice);return;} }
+    function startJourneyByVoice(forceNew=false) {
+      if(cloudActiveJourneys.length && !forceNew){
+        const choice=chooseUnclosedTrip(cloudActiveJourneys,'An open journey already exists. Select it to continue, or cancel to start a NEW journey.');
+        if(choice){restoreActiveJourney(choice);return;}
+        if(!confirm('Start a NEW journey? All existing open journeys will be kept unchanged.'))return;
+      }
       const st=document.getElementById('voice-journey-status');
       if(st)st.textContent='Say one complete sentence, for example: “Car Kothamakkam 90936 kilometers.”';
       listenForJourneySpeech(spoken=>{
@@ -1517,10 +1522,10 @@
             const saved=Array.isArray(data.activeJourneys)?data.activeJourneys.find(t=>String(t.id)===String(draft.id)):data.activeJourney;
             if(data.status!=='success'||!saved)throw new Error('Cloud did not confirm the open trip.');
             cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[saved];
-            cloudActiveJourney=saved;
             localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));
             localStorage.setItem('akash_active_voice_journey',JSON.stringify(saved));
             restoreActiveJourney(saved);
+            setActiveJourneyUI(saved);
             alertCustom('Journey started and saved as an OPEN trip. Add route updates or close it when finished.');
           })
           .catch(err=>{console.error(err);window.pendingVoiceStartDraft=draft;alertCustom('Google Sheets did not confirm the new open trip. Please check Sync Cloud before retrying.');});
@@ -1555,7 +1560,7 @@
       if(activeDraft) {
         syncToSheets('journey_complete',{...newJ,activeJourneyId:activeDraft.id})
           .then(()=>fetch(sheetsWebhookUrl).then(r=>r.json()))
-          .then(data=>{if(data.status!=='success')throw new Error('Cloud refresh failed');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[];cloudActiveJourney=null;localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));localStorage.removeItem('akash_active_voice_journey');setActiveJourneyUI(null);})
+          .then(data=>{if(data.status!=='success')throw new Error('Cloud refresh failed');cloudActiveJourneys=Array.isArray(data.activeJourneys)?data.activeJourneys:[];localStorage.setItem('akash_active_voice_journeys',JSON.stringify(cloudActiveJourneys));const next=cloudActiveJourneys[0]||null;if(next){localStorage.setItem('akash_active_voice_journey',JSON.stringify(next));restoreActiveJourney(next);}else{cloudActiveJourney=null;localStorage.removeItem('akash_active_voice_journey');setActiveJourneyUI(null);}})
           .catch(err=>{console.error(err);alertCustom('Trip completion could not be verified in Google Sheets. Please sync before retrying.');});
       }
       else syncToSheets('journey', newJ);
@@ -1570,9 +1575,15 @@
       e.target.reset();
       calcStops = [];
       initApp();
-      localStorage.removeItem('akash_active_voice_journey');
-      cloudActiveJourney=null;setActiveJourneyUI(null);
-      const voiceStatus=document.getElementById('voice-journey-status');if(voiceStatus)voiceStatus.textContent='Journey saved successfully. Ready for your next trip.';
+      if(!cloudActiveJourneys.length){
+        localStorage.removeItem('akash_active_voice_journey');
+        cloudActiveJourney=null;setActiveJourneyUI(null);
+      } else {
+        const next=cloudActiveJourneys[0];
+        localStorage.setItem('akash_active_voice_journey',JSON.stringify(next));
+        restoreActiveJourney(next);
+      }
+      const voiceStatus=document.getElementById('voice-journey-status');if(voiceStatus)voiceStatus.textContent=cloudActiveJourneys.length?'Journey completed. Another open journey is ready to continue.':'Journey saved successfully. Ready for your next trip.';
       alertCustom('Journey logged and synced successfully!');
     }
 
@@ -2061,7 +2072,7 @@
               else {
                 const selected=cloudActiveJourney && cloudActiveJourneys.find(t=>String(t.id)===String(cloudActiveJourney.id));
                 if(selected) setActiveJourneyUI(selected);
-                else { const choice=chooseUnclosedTrip(cloudActiveJourneys,'Unclosed trips already exist. Which one would you like to continue?'); if(choice){restoreActiveJourney(choice);} else setActiveJourneyUI(null); }
+                else { const selected=cloudActiveJourneys[0]; if(selected)restoreActiveJourney(selected); else setActiveJourneyUI(null); }
               }
             } else if(Object.prototype.hasOwnProperty.call(data,'activeJourney')) {
               cloudActiveJourneys=data.activeJourney?[data.activeJourney]:[];
@@ -2136,14 +2147,23 @@
 
     function setActiveJourneyUI(draft) {
       cloudActiveJourney=draft||null;
+      const hasActive=!!draft;
       const startBtn=document.getElementById('voice-start-trip');
+      const newBtn=document.getElementById('voice-new-trip');
       const endBtn=document.getElementById('voice-end-trip');
+      const routeBtn=document.getElementById('voice-update-route');
       const status=document.getElementById('voice-journey-status');
-      if(startBtn)startBtn.classList.toggle('opacity-40',false);
-      if(endBtn)endBtn.classList.toggle('ring-2',!!draft);
-      if(status)status.textContent=draft
-        ? 'ACTIVE TRIP · '+(draft.vehicle||'Vehicle')+' · '+(draft.startPlace||'')+' → '+(draft.destination||'')+' · Start '+Number(draft.startOdo).toLocaleString('en-IN')+' km. Continue this trip and use END JOURNEY when you arrive.'
-        : 'No active trip. Dictate your route and starting odometer to begin.';
+      if(startBtn)startBtn.classList.toggle('hidden',hasActive);
+      if(newBtn)newBtn.classList.toggle('hidden',!hasActive);
+      if(endBtn){endBtn.classList.toggle('hidden',!hasActive);endBtn.classList.toggle('ring-2',hasActive);}
+      if(routeBtn)routeBtn.classList.toggle('hidden',!hasActive);
+      if(status)status.textContent=hasActive
+        ? 'ACTIVE JOURNEY · '+(draft.vehicle||'Vehicle')+' · '+(draft.tripName||'Untitled Trip')+' · '+(draft.startPlace||'Start pending')+' → '+(draft.destination||'Destination pending')+' · Start '+Number(draft.startOdo).toLocaleString('en-IN')+' km. Use END JOURNEY when you arrive. Other open journeys remain saved.'
+        : 'NO ACTIVE JOURNEY · Tap START JOURNEY to begin a new trip.';
+    }
+    function startNewJourneyByVoice() {
+      if(cloudActiveJourneys.length && !confirm('You already have '+cloudActiveJourneys.length+' open journey(s). Start another journey and KEEP the existing ones open?'))return;
+      startJourneyByVoice(true);
     }
     function restoreActiveJourney(draft) {
       if(!draft)return;
