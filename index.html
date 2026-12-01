@@ -62,6 +62,7 @@
       text-shadow: 0 0 16px rgba(6, 182, 212, 0.8), 0 0 35px rgba(6, 182, 212, 0.45);
     }
     #hero-section {
+      background-image: var(--hero-desktop-wallpaper);
       background-position: center center;
       background-size: cover;
       background-repeat: no-repeat;
@@ -71,10 +72,11 @@
     @media (max-width: 640px) {
       #hero-section {
         min-height: 100svh;
-        /* Fit the complete wallpaper width on phones so the car is not cut off. */
-        background-position: center 54% !important;
-        background-size: 100% auto !important;
-        background-repeat: no-repeat !important;
+        /* Dedicated portrait composition: clouds above, full car centred, road below. */
+        background-image: var(--hero-mobile-wallpaper);
+        background-position: center center;
+        background-size: cover;
+        background-repeat: no-repeat;
         background-color: #030712;
         background-attachment: scroll;
       }
@@ -650,40 +652,29 @@
     const DEFAULT_SHEETS_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbwQhFEXwzlXHm1qegPtzKki1Emi4BI_Rp8BM38rsf5Ujyik9JK-IN6g5If5d3wJgt6O/exec';
     let sheetsWebhookUrl = localStorage.getItem('akash_sheets_url') || DEFAULT_SHEETS_WEBHOOK_URL;
     const DEFAULT_HERO_WALLPAPER = 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?q=80&w=1920&auto=format&fit=crop';
-    let customWallpaper = (localStorage.getItem('akash_wallpaper') || '').trim() || DEFAULT_HERO_WALLPAPER;
-    // Apply the wallpaper without waiting for the image or window load event.
-    // A missing wallpaper must never prevent the dashboard from opening.
+    const DEFAULT_MOBILE_HERO_WALLPAPER = './assets/drivelog-mobile-hero.jpg';
+    let customWallpaper = (localStorage.getItem('akash_wallpaper') || '').trim();
+    // Desktop keeps the existing landscape wallpaper. Phones use a dedicated
+    // portrait image with storm clouds, the complete car, and road in view.
     (function applyHeroWallpaper() {
       const hero = document.getElementById('hero-section');
       if (!hero) return;
-
-      const defaultWallpaper = DEFAULT_HERO_WALLPAPER;
-      const fallbackWallpaper = 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=1920&auto=format&fit=crop';
       hero.style.backgroundColor = '#030712';
-
-      // Preload first so a broken saved/custom URL cannot leave the hero blank.
-      const loadWallpaper = (url, fallbackUrl) => {
-        const image = new Image();
-        image.onload = () => {
-          hero.style.backgroundImage = `url("${url}")`;
-          hero.style.backgroundSize = 'cover';
-          hero.style.backgroundPosition = 'center center';
-          hero.style.backgroundRepeat = 'no-repeat';
+      const desktopUrl = customWallpaper || DEFAULT_HERO_WALLPAPER;
+      const mobileUrl = customWallpaper || DEFAULT_MOBILE_HERO_WALLPAPER;
+      hero.style.setProperty('--hero-desktop-wallpaper', `url("${desktopUrl}")`);
+      hero.style.setProperty('--hero-mobile-wallpaper', `url("${mobileUrl}")`);
+      // If a user-supplied custom wallpaper is unavailable, restore both defaults.
+      if (customWallpaper) {
+        const probe = new Image();
+        probe.onerror = () => {
+          customWallpaper = '';
+          localStorage.removeItem('akash_wallpaper');
+          hero.style.setProperty('--hero-desktop-wallpaper', `url("${DEFAULT_HERO_WALLPAPER}")`);
+          hero.style.setProperty('--hero-mobile-wallpaper', `url("${DEFAULT_MOBILE_HERO_WALLPAPER}")`);
         };
-        image.onerror = () => {
-          if (fallbackUrl && url !== fallbackUrl) {
-            loadWallpaper(fallbackUrl, null);
-          } else if (url !== fallbackWallpaper) {
-            loadWallpaper(fallbackWallpaper, null);
-          } else {
-            hero.style.backgroundImage = 'none';
-          }
-        };
-        image.src = url;
-      };
-
-      const savedWallpaper = String(customWallpaper || '').trim();
-      loadWallpaper(savedWallpaper || defaultWallpaper, defaultWallpaper);
+        probe.src = customWallpaper;
+      }
     })();
     
     let chartDistInstance = null;
@@ -2467,18 +2458,18 @@
     function closeWallpaperModal() { document.getElementById('modal-wallpaper').classList.add('hidden'); }
     function saveWallpaperUrl() {
       const enteredUrl = document.getElementById('wallpaper-url-input').value.trim();
-      // An empty field means restore the original black-car hero wallpaper.
-      if (enteredUrl) {
-        customWallpaper = enteredUrl;
-        localStorage.setItem('akash_wallpaper', enteredUrl);
-      } else {
-        customWallpaper = DEFAULT_HERO_WALLPAPER;
-        localStorage.removeItem('akash_wallpaper');
-      }
+      // A custom wallpaper applies to both screen sizes; clearing restores the
+      // landscape desktop default and dedicated portrait mobile default.
+      customWallpaper = enteredUrl;
+      if (enteredUrl) localStorage.setItem('akash_wallpaper', enteredUrl);
+      else localStorage.removeItem('akash_wallpaper');
       const hero = document.getElementById('hero-section');
-      if (hero) hero.style.backgroundImage = `url('${customWallpaper}')`;
+      if (hero) {
+        hero.style.setProperty('--hero-desktop-wallpaper', `url("${enteredUrl || DEFAULT_HERO_WALLPAPER}")`);
+        hero.style.setProperty('--hero-mobile-wallpaper', `url("${enteredUrl || DEFAULT_MOBILE_HERO_WALLPAPER}")`);
+      }
       closeWallpaperModal();
-      alertCustom(enteredUrl ? 'Custom wallpaper applied!' : 'Default black-car wallpaper restored!');
+      alertCustom(enteredUrl ? 'Custom wallpaper applied!' : 'Default device-optimised wallpapers restored!');
     }
 
     let deleteConfirmResolver = null;
