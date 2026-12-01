@@ -71,11 +71,15 @@
     @media (max-width: 640px) {
       #hero-section {
         min-height: 100svh;
-        background-position: center center;
-        background-size: contain;
-        background-repeat: no-repeat;
+        /* Fit the complete wallpaper width on phones so the car is not cut off. */
+        background-position: center 54% !important;
+        background-size: 100% auto !important;
+        background-repeat: no-repeat !important;
         background-color: #030712;
         background-attachment: scroll;
+      }
+      #hero-section > .absolute.inset-0 {
+        background: linear-gradient(180deg, rgba(3,7,18,.30), rgba(3,7,18,.18) 42%, rgba(3,7,18,.52));
       }
     }
     /* DriveLog text fields always display uppercase; values are normalized in JavaScript too. */
