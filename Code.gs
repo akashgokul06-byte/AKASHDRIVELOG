@@ -310,7 +310,19 @@ function doGet(e) {
             sublabel: String(row[3] || ''),
             icon: icon,
             interval: Number(row[4]) || 5000,
-            aliases: row[6] ? String(row[6]).split("||").map(function(alias){return alias.trim();}).filter(Boolean) : [],
+            aliases: (function() {
+              var stored = row[6] ? String(row[6]) : "";
+              // Recover aliases written into the Created At column by the earlier
+              // fleet-edit bug. Real timestamps are never treated as aliases.
+              if (!stored && row[5]) {
+                var legacyValue = String(row[5]).trim();
+                if (legacyValue && !/^\\d{1,4}[-/ ]\\w{2,}[-/ ]\\d{2,4}/i.test(legacyValue) &&
+                    !/^\\d{4}-\\d{2}-\\d{2}T/.test(legacyValue) && legacyValue.indexOf("GMT") === -1) {
+                  stored = legacyValue;
+                }
+              }
+              return stored.split("||").map(function(alias){return alias.trim();}).filter(Boolean);
+            })(),
             lastServiceOdo: 0
           });
         }
@@ -586,7 +598,9 @@ function doPost(e) {
           if (normalizedAlias && aliases.indexOf(normalizedAlias) === -1) aliases.push(normalizedAlias);
         });
       }
-      fleetSheet.getRange(fleetRow, 2, 1, 5).setValues([[newName, vehicle.category || "car", driveLogUpper_(vehicle.sublabel), Number(vehicle.interval) || 5000, aliases.join(" || ")] ]);
+      // Keep Created At (column F) untouched; aliases belong in column G.
+      fleetSheet.getRange(fleetRow, 2, 1, 4).setValues([[newName, vehicle.category || "car", driveLogUpper_(vehicle.sublabel), Number(vehicle.interval) || 5000]]);
+      fleetSheet.getRange(fleetRow, 7).setValue(aliases.join(" || "));
       if (oldName && oldName !== newName) {
         updateVehicleNameInLogSheet_(ss, "Journeys", 2, oldName, newName);
         updateVehicleNameInLogSheet_(ss, "Fuel_Logs", 2, oldName, newName);
