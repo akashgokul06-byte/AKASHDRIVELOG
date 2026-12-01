@@ -321,7 +321,20 @@ function doGet(e) {
                   stored = legacyValue;
                 }
               }
-              return stored.split("||").map(function(alias){return alias.trim();}).filter(Boolean);
+              var aliases = stored.split("||").map(function(alias){return alias.trim();}).filter(Boolean);
+              // Stable legacy names for the original built-in fleet IDs. This
+              // recovers old journey rows even if an earlier rename failed to
+              // persist its alias in the Vehicles sheet.
+              var legacyById = {
+                car: ["CAR MODE", "CAR"],
+                unicorn: ["UNICORN"],
+                activa: ["ACTIVA"],
+                other_bike: ["OTHER BIKE"]
+              };
+              (legacyById[String(row[0]).trim().toLowerCase()] || []).forEach(function(alias) {
+                if (aliases.indexOf(alias) === -1) aliases.push(alias);
+              });
+              return aliases;
             })(),
             lastServiceOdo: 0
           });
