@@ -596,6 +596,7 @@
               <select id="filter-vehicle" onchange="renderHistory()" class="bg-[#06101c] border border-[#132840] rounded-xl px-3 py-2 text-xs text-slate-100 outline-none"><option value="all">All Vehicles</option></select>
               <select id="filter-trip-type" onchange="renderHistory()" title="Local drive and route filters" class="bg-[#06101c] border border-[#132840] rounded-xl px-3 py-2 text-xs text-slate-100 outline-none">
                 <option value="all">All Trip Types</option>
+                <option value="KBT LOCAL DRIVES">KBT LOCAL DRIVES (ALL KBT)</option>
                 <option value="KBT QUICK HOP">KBT QUICK HOP</option>
                 <option value="KBT LOCAL LOOP">KBT LOCAL LOOP</option>
                 <option value="KBT DRIVE">KBT DRIVE</option>
@@ -2353,7 +2354,8 @@
           const dateMatches=!fd||parts.iso===fd;
           const localName=getLocalDriveName(j);
           const routeText=[j.startPlace,j.destination,j.tripName,...(Array.isArray(j.stops)?j.stops:[]),...(Array.isArray(j.via)?j.via:[])].join(' ').toUpperCase();
-          const tripTypeMatches=ft==='all'||(ft==='KUTHAMBAKKAM' ? routeText.includes('KUTHAMBAKKAM') : isLocalTripJourney(j)&&localName===ft);
+          const isKbtLocalName=['KBT QUICK HOP','KBT LOCAL LOOP','KBT DRIVE'].includes(localName);
+          const tripTypeMatches=ft==='all'||(ft==='KUTHAMBAKKAM' ? routeText.includes('KUTHAMBAKKAM') : ft==='KBT LOCAL DRIVES' ? isLocalTripJourney(j)&&isKbtLocalName : isLocalTripJourney(j)&&localName===ft);
           return vehicleMatches&&tripTypeMatches&&yearMatches&&monthMatches&&dateMatches;
         })
         .sort(compareJourneysNewestFirst);
