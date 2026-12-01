@@ -181,6 +181,8 @@ function doGet(e) {
             distance: Number(row[7]) || 0,
             notes: String(row[8] || ""),
             roundTrip: isRoundTripValue_(row[10]),
+            localDrive: ["KBT DRIVE", "KBT QUICK HOP", "KBT LOCAL LOOP", "LOCAL TRIP", "LOCAL DRIVE"].indexOf(String(row[4] || "").trim().toUpperCase()) !== -1,
+            localDistance: ["KBT DRIVE", "LOCAL TRIP", "LOCAL DRIVE"].indexOf(String(row[4] || "").trim().toUpperCase()) !== -1 ? ((Number(row[7]) || 0) / (isRoundTripValue_(row[10]) ? 2 : 1)) : (String(row[4] || "").trim().toUpperCase() === "KBT QUICK HOP" ? ((Number(row[7]) || 0) / (isRoundTripValue_(row[10]) ? 2 : 1)) : (String(row[4] || "").trim().toUpperCase() === "KBT LOCAL LOOP" ? ((Number(row[7]) || 0) / (isRoundTripValue_(row[10]) ? 2 : 1)) : 0)),
             stops: String(row[11] || "").split("||").map(function(s){return s.trim();}).filter(Boolean)
           });
         }
@@ -529,11 +531,13 @@ function doPost(e) {
     }
     else if (type === "journey") {
       var s = getOrCreateSheet(ss, "Journeys", ["Date", "Vehicle", "Start", "Destination", "Trip Name", "Start Odo", "End Odo", "Distance (KM)", "Notes", "Logged At", "Round Trip", "Via / Stops"]);
-      var localDrive = p.localDrive === true || String(p.localDrive).toLowerCase() === "true";
-      var localBaseDistance = localDrive ? (Number(p.localDistance) === 0.5 ? 0.5 : 1) : 0;
+      var journeyNameInput = String(p.tripName || "").trim().toUpperCase();
+      var localDrive = p.localDrive === true || String(p.localDrive).toLowerCase() === "true" || ["KBT DRIVE", "KBT QUICK HOP", "KBT LOCAL LOOP", "LOCAL TRIP", "LOCAL DRIVE"].indexOf(journeyNameInput) !== -1;
+      var legacyLocalBase = journeyNameInput === "KBT QUICK HOP" ? 0.5 : (journeyNameInput === "KBT LOCAL LOOP" || journeyNameInput === "KBT DRIVE" || journeyNameInput === "LOCAL TRIP" || journeyNameInput === "LOCAL DRIVE" ? 1 : 1);
+      var localBaseDistance = localDrive ? (Number(p.localDistance) > 0 ? Number(p.localDistance) : legacyLocalBase) : 0;
       var localRoundTrip = localDrive && isRoundTripValue_(p.roundTrip);
       var journeyDistance = localDrive ? localBaseDistance * (localRoundTrip ? 2 : 1) : (Number(p.distance) || 0);
-      var journeyName = localDrive ? (localBaseDistance === 0.5 ? "KBT QUICK HOP" : "KBT LOCAL LOOP") : (p.tripName || "");
+      var journeyName = localDrive ? (localBaseDistance === 0.25 ? "KBT QUICK HOP" : (localBaseDistance === 0.5 ? "KBT LOCAL LOOP" : (journeyNameInput === "KBT LOCAL LOOP" ? "KBT LOCAL LOOP" : "KBT DRIVE"))) : (p.tripName || "");
       s.appendRow([p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), localDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), localDrive ? "" : driveLogUpper_(p.destination), driveLogUpper_(journeyName), localDrive ? "" : (p.startOdo!==""?p.startOdo:""), localDrive ? "" : (p.endOdo!==""?p.endOdo:""), journeyDistance, driveLogUpper_(p.notes), time, (localDrive ? localRoundTrip : isRoundTripValue_(p.roundTrip)) ? "TRUE" : "FALSE", localDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]);
     } 
     else if (type === "edit_journey") {
@@ -543,10 +547,11 @@ function doPost(e) {
         if (targetRow !== -1) {
           var editName = String(p.tripName||"").trim().toUpperCase();
           var editLocalDrive = p.localDrive === true || String(p.localDrive).toLowerCase() === "true" || ["KBT DRIVE","KBT QUICK HOP","KBT LOCAL LOOP","LOCAL TRIP","LOCAL DRIVE"].indexOf(editName) !== -1;
-          var editLocalBase = editLocalDrive ? (Number(p.localDistance) === 0.5 || editName === "KBT QUICK HOP" ? 0.5 : 1) : 0;
+          var editLocalBase = editLocalDrive ? (Number(p.localDistance) > 0 ? Number(p.localDistance) : (editName === "KBT QUICK HOP" ? 0.5 : 1)) : 0;
           var editRoundTrip = isRoundTripValue_(p.roundTrip);
           var editDistance = editLocalDrive ? editLocalBase * (editRoundTrip ? 2 : 1) : (Number(p.distance)||0);
-          s.getRange(targetRow, 1, 1, 12).setValues([[p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), editLocalDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), editLocalDrive ? "" : driveLogUpper_(p.destination), editLocalDrive ? (editLocalBase === 0.5 ? "KBT QUICK HOP" : "KBT LOCAL LOOP") : driveLogUpper_(p.tripName), editLocalDrive ? "" : (p.startOdo!==""?p.startOdo:""), editLocalDrive ? "" : (p.endOdo!==""?p.endOdo:""), editDistance, driveLogUpper_(p.notes), time+" (Edited)", editRoundTrip ? "TRUE" : "FALSE", editLocalDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]);
+          var editLocalName = editLocalBase === 0.25 ? "KBT QUICK HOP" : (editLocalBase === 0.5 ? "KBT LOCAL LOOP" : (editName === "KBT LOCAL LOOP" ? "KBT LOCAL LOOP" : "KBT DRIVE"));
+          s.getRange(targetRow, 1, 1, 12).setValues([[p.date||"", driveLogUpper_(p.vehicle||"Car Mode"), editLocalDrive ? "KADAMBATHUR" : driveLogUpper_(p.startPlace), editLocalDrive ? "" : driveLogUpper_(p.destination), editLocalDrive ? editLocalName : driveLogUpper_(p.tripName), editLocalDrive ? "" : (p.startOdo!==""?p.startOdo:""), editLocalDrive ? "" : (p.endOdo!==""?p.endOdo:""), editDistance, driveLogUpper_(p.notes), time+" (Edited)", editRoundTrip ? "TRUE" : "FALSE", editLocalDrive ? "" : driveLogUpperStops_(Array.isArray(p.via)?p.via:p.stops).join(" || ")]);
         }
       }
     }
