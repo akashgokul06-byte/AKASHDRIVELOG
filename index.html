@@ -372,13 +372,18 @@
                 <span class="flex-1"><strong class="block text-[11px] font-orbitron tracking-widest text-slate-300">STANDARD JOURNEY</strong><small class="block text-xs font-rajdhani text-slate-400 mt-1">Enter your own route and distance</small></span>
               </label>
               <label class="flex items-center gap-3 cursor-pointer bg-gradient-to-r from-cyan-500/10 to-[#06101c] border border-cyan-400/40 rounded-xl p-3">
-                <input type="radio" name="j-local-drive-option" id="j-local-drive-half" value="0.5" onchange="toggleLocalDrive()" class="w-5 h-5 accent-cyan-400" />
-                <span class="flex-1"><strong class="block text-[11px] font-orbitron tracking-widest text-cyan-300">KBT QUICK HOP</strong><small class="block text-xs font-rajdhani text-slate-400 mt-1">Short village run · fixed 0.5 KM</small></span>
-                <strong class="font-orbitron text-sm text-cyan-300">0.5 KM</strong>
+                <input type="radio" name="j-local-drive-option" id="j-local-drive-quick-hop" value="0.25" onchange="toggleLocalDrive()" class="w-5 h-5 accent-cyan-400" />
+                <span class="flex-1"><strong class="block text-[11px] font-orbitron tracking-widest text-cyan-300">KBT QUICK HOP</strong><small class="block text-xs font-rajdhani text-slate-400 mt-1">Very short village ride · 0.25 KM one way</small></span>
+                <strong class="font-orbitron text-sm text-cyan-300">0.25 KM</strong>
+              </label>
+              <label class="flex items-center gap-3 cursor-pointer bg-gradient-to-r from-teal-500/10 to-[#06101c] border border-teal-400/40 rounded-xl p-3">
+                <input type="radio" name="j-local-drive-option" id="j-local-drive-half" value="0.5" onchange="toggleLocalDrive()" class="w-5 h-5 accent-teal-400" />
+                <span class="flex-1"><strong class="block text-[11px] font-orbitron tracking-widest text-teal-300">KBT LOCAL LOOP</strong><small class="block text-xs font-rajdhani text-slate-400 mt-1">Village loop · 0.5 KM one way</small></span>
+                <strong class="font-orbitron text-sm text-teal-300">0.5 KM</strong>
               </label>
               <label class="flex items-center gap-3 cursor-pointer bg-gradient-to-r from-amber-500/10 to-[#06101c] border border-amber-400/40 rounded-xl p-3">
                 <input type="radio" name="j-local-drive-option" id="j-local-drive-one" value="1" onchange="toggleLocalDrive()" class="w-5 h-5 accent-amber-500" />
-                <span class="flex-1"><strong class="block text-[11px] font-orbitron tracking-widest text-amber-300">KBT LOCAL LOOP</strong><small class="block text-xs font-rajdhani text-slate-400 mt-1">Standard village run · fixed 1.0 KM</small></span>
+                <span class="flex-1"><strong class="block text-[11px] font-orbitron tracking-widest text-amber-300">KBT DRIVE</strong><small class="block text-xs font-rajdhani text-slate-400 mt-1">Existing local drive · 1.0 KM one way</small></span>
                 <strong class="font-orbitron text-sm text-amber-300">1.0 KM</strong>
               </label>
             </div>
@@ -1486,8 +1491,8 @@
       const localDistance = getSelectedLocalDriveDistance();
       const enabled = localDistance > 0;
       const tripNameInput = document.getElementById('j-name');
-      if (enabled && tripNameInput) tripNameInput.value = localDistance === 0.5 ? 'KBT QUICK HOP' : 'KBT LOCAL LOOP';
-      if (!enabled && tripNameInput && ['KBT QUICK HOP', 'KBT LOCAL LOOP'].includes(tripNameInput.value.trim().toUpperCase())) tripNameInput.value = '';
+      if (enabled && tripNameInput) tripNameInput.value = localDistance === 0.25 ? 'KBT QUICK HOP' : (localDistance === 0.5 ? 'KBT LOCAL LOOP' : 'KBT DRIVE');
+      if (!enabled && tripNameInput && ['KBT QUICK HOP', 'KBT LOCAL LOOP', 'KBT DRIVE'].includes(tripNameInput.value.trim().toUpperCase())) tripNameInput.value = '';
       ['j-dist', 'j-start-odo', 'j-end-odo'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -1525,7 +1530,8 @@
       const status = document.getElementById('journey-distance-status');
       if(!status) return;
       if(result.localDrive) {
-        status.innerHTML = '<strong class="text-amber-300">' + (result.localDistance === 0.5 ? 'KBT QUICK HOP' : 'KBT LOCAL LOOP') + ' · ' + result.distance.toFixed(1) + ' KM' + (result.roundTrip ? ' · ROUND TRIP' : ' · ONE WAY') + '</strong>';
+        const localName = result.localDistance === 0.25 ? 'KBT QUICK HOP' : (result.localDistance === 0.5 ? 'KBT LOCAL LOOP' : 'KBT DRIVE');
+        status.innerHTML = '<strong class="text-amber-300">' + localName + ' · ' + result.distance.toFixed(2).replace(/0$/, '').replace(/\\.$/, '') + ' KM' + (result.roundTrip ? ' · ROUND TRIP' : ' · ONE WAY') + '</strong>';
         return;
       }
       if(result.baseDistance <= 0) {
@@ -1994,7 +2000,7 @@
         loggedAt: new Date().toISOString(),
         date: document.getElementById('j-date').value,
         vehicle: document.getElementById('j-vehicle').value,
-        tripName: calc.localDrive ? (calc.localDistance === 0.5 ? 'KBT QUICK HOP' : 'KBT LOCAL LOOP') : (document.getElementById('j-name').value.trim() || 'Untitled Trip'),
+        tripName: calc.localDrive ? (calc.localDistance === 0.25 ? 'KBT QUICK HOP' : (calc.localDistance === 0.5 ? 'KBT LOCAL LOOP' : 'KBT DRIVE')) : (document.getElementById('j-name').value.trim() || 'Untitled Trip'),
         startPlace: calc.localDrive ? 'KADAMBATHUR' : document.getElementById('j-start').value.toUpperCase(),
         destination: calc.localDrive ? '' : document.getElementById('j-dest').value.toUpperCase(),
         stops: calcStops.map(x=>String(x||'').trim().toLocaleUpperCase()).filter(Boolean),
@@ -2309,7 +2315,8 @@
 
     function getLocalDriveName(j) {
       const name = String(j?.tripName || '').trim().toUpperCase();
-      return name === 'KBT QUICK HOP' ? 'KBT QUICK HOP' : 'KBT LOCAL LOOP';
+      if (['KBT QUICK HOP', 'KBT LOCAL LOOP', 'KBT DRIVE'].includes(name)) return name;
+      return 'KBT DRIVE';
     }
 
     // HISTORY — independent vehicle/year/month/date filters.
@@ -2472,8 +2479,11 @@
         journeys[idx].vehicle = document.getElementById('edit-j-vehicle').value;
         const editingLocalDrive = isLocalTripJourney(journeys[idx]);
         const originalLocalName = String(journeys[idx].tripName || '').trim().toUpperCase();
-        const localBaseDistance = originalLocalName === 'KBT QUICK HOP' ? 0.5 : 1;
-        journeys[idx].tripName = editingLocalDrive ? (localBaseDistance === 0.5 ? 'KBT QUICK HOP' : 'KBT LOCAL LOOP') : document.getElementById('edit-j-name').value;
+        const storedLocalBase = Number(journeys[idx].localDistance);
+        const inferredLegacyBase = originalLocalName === 'KBT QUICK HOP' ? 0.5 : (originalLocalName === 'KBT LOCAL LOOP' || originalLocalName === 'KBT DRIVE' ? 1 : 1);
+        const localBaseDistance = editingLocalDrive ? (storedLocalBase > 0 ? storedLocalBase : inferredLegacyBase) : 0;
+        const localName = localBaseDistance === 0.25 ? 'KBT QUICK HOP' : (localBaseDistance === 0.5 ? 'KBT LOCAL LOOP' : 'KBT DRIVE');
+        journeys[idx].tripName = editingLocalDrive ? localName : document.getElementById('edit-j-name').value;
         journeys[idx].startPlace = editingLocalDrive ? 'KADAMBATHUR' : document.getElementById('edit-j-start').value.toUpperCase();
         journeys[idx].destination = editingLocalDrive ? '' : document.getElementById('edit-j-dest').value.toUpperCase();
         const editBaseDistance = editingLocalDrive ? localBaseDistance : (Number(document.getElementById('edit-j-dist').value) || 0);
