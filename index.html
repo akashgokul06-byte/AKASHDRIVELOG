@@ -2223,7 +2223,7 @@
         title.textContent=(index+1)+'. '+(trip.tripName||'Untitled Trip')+' · '+(trip.vehicle||'Vehicle');
         const details=document.createElement('div');
         details.className='mt-1 text-slate-400';
-        details.textContent=(trip.startPlace||'Start pending')+' → '+(trip.destination||'Destination pending')+' · Start '+Number(trip.startOdo||0).toLocaleString('en-IN')+' km';
+        details.textContent=(trip.startPlace||'Start pending')+' → '+(trip.destination||'Destination not set')+' · Start '+Number(trip.startOdo||0).toLocaleString('en-IN')+' km'+(Array.isArray(trip.stops)&&trip.stops.length?' · VIA: '+trip.stops.join(' → '):' · No VIA stops recorded yet');
         const selected=document.createElement('div');
         selected.className='mt-1 text-[10px] font-bold uppercase tracking-wide';
         selected.textContent=cloudActiveJourney&&String(cloudActiveJourney.id)===String(trip.id)?'SELECTED · TAP TO OPEN':'TAP TO SELECT THIS JOURNEY';
