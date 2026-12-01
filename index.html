@@ -538,6 +538,31 @@
 
       <!-- ANALYTICS TAB -->
       <div id="tab-content-analytics" class="hidden space-y-6">
+      <div class="bg-[#091524] border border-[#17334a] rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 class="font-orbitron text-sm font-bold text-cyan-300">ANALYTICS FILTERS</h3><p class="text-[10px] text-slate-500 mt-1">ALL KPIS, CHARTS, CALENDAR, ROUTES AND EXPORTS USE THESE FILTERS</p></div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="clearAnalyticsFilters()" class="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-[10px] font-orbitron font-bold text-slate-300 hover:border-cyan-400">RESET FILTERS</button>
+            <button type="button" onclick="exportAnalyticsCsv()" class="rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-2 text-[10px] font-orbitron font-bold text-cyan-300 hover:bg-cyan-500/20"><i class="fa-solid fa-file-csv mr-1"></i> EXPORT CSV</button>
+            <button type="button" onclick="printAnalyticsReport()" class="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[10px] font-orbitron font-bold text-amber-300 hover:bg-amber-500/20"><i class="fa-solid fa-file-pdf mr-1"></i> PRINT / SAVE PDF</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">FLEET</label><select id="analytics-filter-fleet" onchange="renderAnalyticsCharts()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-2.5 py-2.5 text-xs text-slate-100"><option value="all">ALL FLEETS</option></select></div>
+          <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">TRIP TYPE</label><select id="analytics-filter-type" onchange="renderAnalyticsCharts()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-2.5 py-2.5 text-xs text-slate-100">
+            <option value="all">ALL TRIPS</option><option value="one-way">ONE WAY</option><option value="round-trip">ROUND TRIP</option><option value="local">ALL LOCAL DRIVES</option><option value="outstation">OUTSTATION</option><option value="kbt">ALL KBT LOCAL DRIVES</option><option value="KBT QUICK HOP">KBT QUICK HOP</option><option value="KBT LOCAL LOOP">KBT LOCAL LOOP</option><option value="KBT DRIVE">KBT DRIVE</option><option value="kuthambakkam">KUTHAMBAKKAM ROUTES</option>
+          </select></div>
+          <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">FROM DATE</label><input id="analytics-filter-from" type="date" onchange="renderAnalyticsCharts()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-2.5 py-2.5 text-xs text-slate-100"/></div>
+          <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">TO DATE</label><input id="analytics-filter-to" type="date" onchange="renderAnalyticsCharts()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-2.5 py-2.5 text-xs text-slate-100"/></div>
+          <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">MIN DISTANCE (KM)</label><input id="analytics-filter-min-km" type="number" min="0" step="0.01" placeholder="MIN KM" oninput="renderAnalyticsCharts()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-2.5 py-2.5 text-xs text-slate-100"/></div>
+          <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">MAX DISTANCE (KM)</label><input id="analytics-filter-max-km" type="number" min="0" step="0.01" placeholder="MAX KM" oninput="renderAnalyticsCharts()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-2.5 py-2.5 text-xs text-slate-100"/></div>
+        </div>
+        <div><label class="block text-[10px] font-rajdhani font-bold text-slate-400 mb-1">SEARCH TRIP NAME / FROM / VIA / TO / DESTINATION</label><input id="analytics-filter-search" type="search" placeholder="TYPE A PLACE, ROUTE OR TRIP NAME..." oninput="renderAnalyticsCharts()" class="w-full bg-[#06101c] border border-[#24405d] rounded-lg px-3 py-2.5 text-xs text-slate-100 placeholder:text-slate-600"/></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#17334a] bg-[#06101c] px-3 py-2.5">
+          <div class="text-[10px] font-orbitron font-bold text-slate-400">FILTERED RESULT</div>
+          <div class="flex flex-wrap gap-x-5 gap-y-1 text-xs"><span class="text-slate-400">TRIPS <strong id="analytics-filtered-trips" class="text-amber-300 ml-1">0</strong></span><span class="text-slate-400">TOTAL KM <strong id="analytics-filtered-km" class="text-cyan-300 ml-1">0.00</strong></span><span class="text-slate-400">AVG / TRIP <strong id="analytics-filtered-average" class="text-emerald-300 ml-1">0.00</strong></span></div>
+        </div>
+      </div>
         <div class="grid grid-cols-2 xl:grid-cols-4 gap-3">
           <div class="bg-[#091524] border border-[#17334a] rounded-2xl p-4"><div class="text-[10px] font-orbitron text-slate-400">TOTAL DISTANCE</div><div id="analytics-total-km" class="font-orbitron text-xl sm:text-2xl font-black text-cyan-300 mt-2">0.00 KM</div></div>
           <div class="bg-[#091524] border border-[#17334a] rounded-2xl p-4"><div class="text-[10px] font-orbitron text-slate-400">TOTAL TRIPS</div><div id="analytics-total-trips" class="font-orbitron text-xl sm:text-2xl font-black text-amber-400 mt-2">0</div></div>
@@ -561,6 +586,17 @@
               <thead class="text-slate-400 border-b border-[#1b344c]"><tr><th class="py-3 px-2">FLEET</th><th class="py-3 px-2 text-right">TOTAL KM</th><th class="py-3 px-2 text-right">TRIPS</th><th class="py-3 px-2 text-right">AVG / TRIP</th><th class="py-3 px-2 text-right">DISTANCE SHARE</th></tr></thead>
               <tbody id="analytics-fleet-summary" class="text-slate-200 divide-y divide-[#132840]"><tr><td colspan="5" class="py-4 text-center text-slate-500">NO JOURNEY DATA</td></tr></tbody>
             </table>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <div class="bg-[#091524] border border-[#132840] p-4 sm:p-5 rounded-2xl shadow-xl min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4"><div><h3 class="font-orbitron text-sm font-bold text-cyan-300">DRIVING ACTIVITY CALENDAR</h3><p class="text-[10px] text-slate-500 mt-1">SELECT A DAY TO FILTER ITS TRIPS</p></div><div class="flex items-center gap-2"><button type="button" onclick="shiftAnalyticsCalendar(-1)" class="rounded-lg bg-slate-800 px-3 py-2 text-slate-300 hover:text-cyan-300" aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></button><input id="analytics-calendar-month" type="month" onchange="renderAnalyticsCalendar()" class="min-w-0 bg-[#06101c] border border-[#24405d] rounded-lg px-2 py-2 text-xs text-slate-100"/><button type="button" onclick="shiftAnalyticsCalendar(1)" class="rounded-lg bg-slate-800 px-3 py-2 text-slate-300 hover:text-cyan-300" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button></div></div>
+            <div id="analytics-calendar-grid" class="grid grid-cols-7 gap-1 text-center"></div>
+            <div class="mt-3 flex flex-wrap items-center gap-3 text-[10px] text-slate-500"><span>LOW</span><span class="h-2 w-4 rounded bg-cyan-950"></span><span class="h-2 w-4 rounded bg-cyan-800"></span><span class="h-2 w-4 rounded bg-cyan-600"></span><span class="h-2 w-4 rounded bg-cyan-400"></span><span>HIGH ACTIVITY</span><span class="ml-auto">CLICK A DATE TO FILTER</span></div>
+          </div>
+          <div class="bg-[#091524] border border-[#132840] p-4 sm:p-5 rounded-2xl shadow-xl min-w-0">
+            <div class="mb-3"><h3 class="font-orbitron text-sm font-bold text-amber-300">MOST TRAVELLED ROUTES</h3><p class="text-[10px] text-slate-500 mt-1">RANKED BY TRIP COUNT · FILTERED DATA ONLY</p></div>
+            <div class="overflow-x-auto"><table class="w-full min-w-[420px] text-left text-xs"><thead class="text-slate-400 border-b border-[#1b344c]"><tr><th class="py-2 px-2">ROUTE</th><th class="py-2 px-2 text-right">TRIPS</th><th class="py-2 px-2 text-right">TOTAL KM</th><th class="py-2 px-2 text-right">AVG KM</th></tr></thead><tbody id="analytics-route-summary" class="text-slate-200 divide-y divide-[#132840]"><tr><td colspan="4" class="py-4 text-center text-slate-500">NO ROUTE DATA</td></tr></tbody></table></div>
           </div>
         </div>
       </div>
@@ -1087,91 +1123,173 @@
       if(mDate) mDate.value = todayStr;
     }
 
-    function renderAnalyticsCharts() {
-      const ctxDist = document.getElementById('chart-distance');
-      const ctxMonthly = document.getElementById('chart-monthly');
-      if(!ctxDist || !ctxMonthly) return;
+    function populateAnalyticsFleetFilter() {
+      const select=document.getElementById('analytics-filter-fleet');
+      if(!select)return;
+      const current=select.value||'all';
+      select.innerHTML='<option value="all">ALL FLEETS</option>'+vehicles.map(v=>'<option value="'+String(v.id).replace(/"/g,'&quot;')+'">'+String(v.name||'FLEET').toLocaleUpperCase()+'</option>').join('');
+      select.value=[...select.options].some(o=>o.value===current)?current:'all';
+    }
 
-      const totalKm=journeys.reduce((sum,j)=>sum+journeyDistanceKm(j),0);
-      const totalTrips=journeys.length;
+    function getAnalyticsFilteredJourneys() {
+      const fleetId=document.getElementById('analytics-filter-fleet')?.value||'all';
+      const type=document.getElementById('analytics-filter-type')?.value||'all';
+      const fromDate=document.getElementById('analytics-filter-from')?.value||'';
+      const toDate=document.getElementById('analytics-filter-to')?.value||'';
+      const minRaw=document.getElementById('analytics-filter-min-km')?.value||'';
+      const maxRaw=document.getElementById('analytics-filter-max-km')?.value||'';
+      const minKm=minRaw===''?null:Number(minRaw), maxKm=maxRaw===''?null:Number(maxRaw);
+      const search=String(document.getElementById('analytics-filter-search')?.value||'').trim().toLocaleUpperCase();
+      const selectedFleet=fleetId==='all'?null:vehicles.find(v=>String(v.id)===String(fleetId));
+      return journeys.filter(j=>{
+        const date=getJourneyDateParts(j.date).iso;
+        if(fromDate&&(!date||date<fromDate))return false;
+        if(toDate&&(!date||date>toDate))return false;
+        if(selectedFleet&&!vehicleMatchesJourney(selectedFleet,j.vehicle))return false;
+        const km=journeyDistanceKm(j);
+        if(minKm!==null&&Number.isFinite(minKm)&&km<minKm)return false;
+        if(maxKm!==null&&Number.isFinite(maxKm)&&km>maxKm)return false;
+        const local=isLocalTripJourney(j);
+        const localName=getLocalDriveName(j);
+        const round=isRoundTripJourney(j.roundTrip);
+        if(type==='one-way'&&round)return false;
+        if(type==='round-trip'&&!round)return false;
+        if(type==='local'&&!local)return false;
+        if(type==='outstation'&&local)return false;
+        if(type==='kbt'&&!(local&&['KBT QUICK HOP','KBT LOCAL LOOP','KBT DRIVE'].includes(localName)))return false;
+        if(['KBT QUICK HOP','KBT LOCAL LOOP','KBT DRIVE'].includes(type)&&!(local&&localName===type))return false;
+        const routeText=[j.tripName,j.startPlace,j.destination,...journeyStopsInSavedOrder(j)].join(' ').toLocaleUpperCase();
+        if(type==='kuthambakkam'&&!routeText.includes('KUTHAMBAKKAM'))return false;
+        if(search&&!routeText.includes(search))return false;
+        return true;
+      }).sort(compareJourneysNewestFirst);
+    }
+
+    function getAnalyticsRouteLabel(j) {
+      if(isLocalTripJourney(j))return getLocalDriveName(j)+' · KADAMBATHUR';
+      const stops=journeyStopsInSavedOrder(j);
+      const from=String(j.startPlace||'UNKNOWN').trim().toLocaleUpperCase();
+      const to=String(j.destination||'UNKNOWN').trim().toLocaleUpperCase();
+      return from+(stops.length?' → VIA '+stops.join(' → VIA ')+' → ':' → ')+to;
+    }
+
+    function renderAnalyticsCharts() {
+      const ctxDist=document.getElementById('chart-distance');
+      const ctxMonthly=document.getElementById('chart-monthly');
+      if(!ctxDist||!ctxMonthly)return;
+      populateAnalyticsFleetFilter();
+      const filtered=getAnalyticsFilteredJourneys();
+      const totalKm=filtered.reduce((sum,j)=>sum+journeyDistanceKm(j),0);
+      const totalTrips=filtered.length;
       const avgKm=totalTrips?totalKm/totalTrips:0;
-      const fleetTotals=vehicles.map(v=>({
-        name:getCurrentFleetDisplayName(v.name),
-        km:journeys.filter(j=>vehicleMatchesJourney(v,j.vehicle)).reduce((sum,j)=>sum+journeyDistanceKm(j),0),
-        trips:journeys.filter(j=>vehicleMatchesJourney(v,j.vehicle)).length
-      }));
-      const unassigned=journeys.filter(j=>!getFleetVehicleForJourney(j.vehicle));
+      const fleetTotals=vehicles.map(v=>{
+        const rows=filtered.filter(j=>vehicleMatchesJourney(v,j.vehicle));
+        return {name:String(v.name||'FLEET').toLocaleUpperCase(),km:rows.reduce((sum,j)=>sum+journeyDistanceKm(j),0),trips:rows.length};
+      });
+      const unassigned=filtered.filter(j=>!getFleetVehicleForJourney(j.vehicle));
       if(unassigned.length)fleetTotals.push({name:'OTHER / UNASSIGNED',km:unassigned.reduce((sum,j)=>sum+journeyDistanceKm(j),0),trips:unassigned.length});
+      const activeFleet=fleetTotals.filter(v=>v.trips>0).sort((a,b)=>b.km-a.km);
       const topFleet=[...fleetTotals].sort((a,b)=>b.km-a.km)[0];
       const setText=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
       setText('analytics-total-km',totalKm.toFixed(2)+' KM');
       setText('analytics-total-trips',String(totalTrips));
       setText('analytics-average-trip',avgKm.toFixed(2)+' KM');
-      setText('analytics-top-fleet',topFleet&&topFleet.km>0?topFleet.name:'—');
+      setText('analytics-top-fleet',topFleet&&topFleet.trips?topFleet.name:'—');
+      setText('analytics-filtered-trips',String(totalTrips));
+      setText('analytics-filtered-km',totalKm.toFixed(2)+' KM');
+      setText('analytics-filtered-average',avgKm.toFixed(2)+' KM');
 
-      const activeFleet=fleetTotals.filter(v=>v.km>0).sort((a,b)=>b.km-a.km);
       const summaryBody=document.getElementById('analytics-fleet-summary');
       if(summaryBody){
         summaryBody.replaceChildren();
-        if(!fleetTotals.length){
-          const tr=document.createElement('tr'),td=document.createElement('td');
-          td.colSpan=5;td.className='py-4 text-center text-slate-500';td.textContent='NO FLEET DATA';tr.appendChild(td);summaryBody.appendChild(tr);
-        } else {
-          fleetTotals.slice().sort((a,b)=>b.km-a.km).forEach(v=>{
-            const tr=document.createElement('tr');
-            const values=[
-              {value:v.name,align:'text-left font-bold text-cyan-200'},
-              {value:Number(v.km).toFixed(2)+' KM',align:'text-right text-cyan-300 font-bold'},
-              {value:String(v.trips),align:'text-right text-amber-300'},
-              {value:(v.trips?(v.km/v.trips):0).toFixed(2)+' KM',align:'text-right'},
-              {value:(totalKm?(v.km/totalKm*100):0).toFixed(1)+'%',align:'text-right text-emerald-300'}
-            ];
-            values.forEach(item=>{const td=document.createElement('td');td.className='py-3 px-2 '+item.align;td.textContent=item.value;tr.appendChild(td);});
-            summaryBody.appendChild(tr);
-          });
-        }
+        const rows=fleetTotals.filter(v=>v.trips>0).sort((a,b)=>b.km-a.km);
+        if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='py-4 text-center text-slate-500';td.textContent='NO JOURNEY DATA';tr.appendChild(td);summaryBody.appendChild(tr);}
+        rows.forEach(v=>{
+          const tr=document.createElement('tr');
+          [{v:v.name,c:'text-left font-bold text-cyan-200'},{v:v.km.toFixed(2)+' KM',c:'text-right text-cyan-300 font-bold'},{v:String(v.trips),c:'text-right text-amber-300'},{v:(v.km/v.trips).toFixed(2)+' KM',c:'text-right'},{v:(totalKm?v.km/totalKm*100:0).toFixed(1)+'%',c:'text-right text-emerald-300'}].forEach(x=>{const td=document.createElement('td');td.className='py-3 px-2 '+x.c;td.textContent=x.v;tr.appendChild(td);});
+          summaryBody.appendChild(tr);
+        });
       }
+
       if(chartDistInstance)chartDistInstance.destroy();
-      chartDistInstance=new Chart(ctxDist,{
-        type:'bar',
-        data:{
-          labels:activeFleet.length?activeFleet.map(v=>v.name):['NO DATA'],
-          datasets:[{label:'TOTAL KM',data:activeFleet.length?activeFleet.map(v=>Number(v.km.toFixed(2))):[0],backgroundColor:'#06b6d4',borderRadius:7,barThickness:22}]
-        },
-        options:{
-          indexAxis:'y',responsive:true,maintainAspectRatio:false,
-          plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>Number(c.raw).toFixed(2)+' KM'}}},
-          scales:{
-            x:{beginAtZero:true,ticks:{color:'#94a3b8',callback:v=>v+' KM',font:{family:'Rajdhani'}},grid:{color:'#132840'}},
-            y:{ticks:{color:'#cbd5e1',font:{family:'Rajdhani',size:12}},grid:{display:false}}
-          }
-        }
-      });
+      chartDistInstance=new Chart(ctxDist,{type:'bar',data:{labels:activeFleet.length?activeFleet.map(v=>v.name):['NO MATCHING TRIPS'],datasets:[{label:'TOTAL KM',data:activeFleet.length?activeFleet.map(v=>Number(v.km.toFixed(2))):[0],backgroundColor:'#06b6d4',borderRadius:7,barThickness:22}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>Number(c.raw).toFixed(2)+' KM'}}},scales:{x:{beginAtZero:true,ticks:{color:'#94a3b8',callback:v=>v+' KM',font:{family:'Rajdhani'}},grid:{color:'#132840'}},y:{ticks:{color:'#cbd5e1',font:{family:'Rajdhani',size:12}},grid:{display:false}}}}});
 
       const monthsMap={};
-      journeys.forEach(j=>{
-        const p=getJourneyDateParts(j.date);
-        const key=p.year&&p.month?p.year+'-'+p.month:'';
-        if(key)monthsMap[key]=(monthsMap[key]||0)+journeyDistanceKm(j);
-      });
+      filtered.forEach(j=>{const p=getJourneyDateParts(j.date);const key=p.year&&p.month?p.year+'-'+p.month:'';if(key)monthsMap[key]=(monthsMap[key]||0)+journeyDistanceKm(j);});
       const months=Object.keys(monthsMap).sort();
-      const monthValues=months.map(m=>Number(monthsMap[m].toFixed(2)));
       if(chartMonthlyInstance)chartMonthlyInstance.destroy();
-      chartMonthlyInstance=new Chart(ctxMonthly,{
-        type:'line',
-        data:{
-          labels:months.length?months:['NO DATA'],
-          datasets:[{label:'KM TRAVELED',data:monthValues.length?monthValues:[0],borderColor:'#06b6d4',backgroundColor:'rgba(6,182,212,0.14)',fill:true,tension:0.3,pointRadius:4,pointHoverRadius:6}]
-        },
-        options:{
-          responsive:true,maintainAspectRatio:false,
-          plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>Number(c.raw).toFixed(2)+' KM'}}},
-          scales:{
-            x:{ticks:{color:'#94a3b8',font:{family:'Rajdhani'}},grid:{color:'#132840'}},
-            y:{beginAtZero:true,ticks:{color:'#94a3b8',callback:v=>v+' KM',font:{family:'Rajdhani'}},grid:{color:'#132840'}}
-          }
-        }
-      });
+      chartMonthlyInstance=new Chart(ctxMonthly,{type:'line',data:{labels:months.length?months:['NO MATCHING TRIPS'],datasets:[{label:'KM TRAVELLED',data:months.length?months.map(m=>Number(monthsMap[m].toFixed(2))):[0],borderColor:'#06b6d4',backgroundColor:'rgba(6,182,212,0.14)',fill:true,tension:0.3,pointRadius:4,pointHoverRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>Number(c.raw).toFixed(2)+' KM'}}},scales:{x:{ticks:{color:'#94a3b8',font:{family:'Rajdhani'}},grid:{color:'#132840'}},y:{beginAtZero:true,ticks:{color:'#94a3b8',callback:v=>v+' KM',font:{family:'Rajdhani'}},grid:{color:'#132840'}}}}});
+      renderAnalyticsCalendar(filtered);
+      renderAnalyticsRoutes(filtered);
+    }
+
+    function clearAnalyticsFilters() {
+      ['analytics-filter-fleet','analytics-filter-type'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='all';});
+      ['analytics-filter-from','analytics-filter-to','analytics-filter-min-km','analytics-filter-max-km','analytics-filter-search'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+      renderAnalyticsCharts();
+    }
+
+    function renderAnalyticsCalendar(filteredRows) {
+      const grid=document.getElementById('analytics-calendar-grid');
+      const monthInput=document.getElementById('analytics-calendar-month');
+      if(!grid||!monthInput)return;
+      if(!monthInput.value){const now=new Date();monthInput.value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');}
+      const [year,month]=monthInput.value.split('-').map(Number);
+      if(!year||!month)return;
+      const rows=filteredRows||getAnalyticsFilteredJourneys();
+      const daily={};rows.forEach(j=>{const d=getJourneyDateParts(j.date).iso;if(d)daily[d]=(daily[d]||{trips:0,km:0}),daily[d].trips++,daily[d].km+=journeyDistanceKm(j);});
+      const days=new Date(year,month,0).getDate(),offset=new Date(year,month-1,1).getDay();
+      const maxKm=Math.max(0,...Object.values(daily).map(v=>v.km));
+      grid.replaceChildren();
+      ['SUN','MON','TUE','WED','THU','FRI','SAT'].forEach(day=>{const el=document.createElement('div');el.className='py-1 text-[9px] font-bold text-slate-500';el.textContent=day;grid.appendChild(el);});
+      for(let i=0;i<offset;i++){const blank=document.createElement('div');blank.className='min-h-[58px]';grid.appendChild(blank);}
+      for(let day=1;day<=days;day++){
+        const iso=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+        const info=daily[iso]||{trips:0,km:0};
+        const intensity=info.km===0?'bg-[#06101c]':info.km<=maxKm*.25?'bg-cyan-950':info.km<=maxKm*.5?'bg-cyan-800':info.km<=maxKm*.75?'bg-cyan-600':'bg-cyan-400';
+        const btn=document.createElement('button');btn.type='button';btn.className='min-h-[58px] rounded-lg border border-[#17334a] p-1 flex flex-col items-center justify-center '+intensity+' hover:border-amber-400';
+        btn.title=day+' · '+info.trips+' TRIPS · '+info.km.toFixed(2)+' KM';
+        const n=document.createElement('span');n.className='text-[11px] font-bold '+(info.km>maxKm*.75&&info.km>0?'text-slate-950':'text-slate-200');n.textContent=String(day);
+        const km=document.createElement('span');km.className='text-[8px] leading-tight '+(info.km>maxKm*.75&&info.km>0?'text-slate-900':'text-cyan-100');km.textContent=info.km?info.km.toFixed(1)+' KM':'—';
+        btn.append(n,km);btn.onclick=()=>{const f=document.getElementById('analytics-filter-from'),t=document.getElementById('analytics-filter-to');f.value=iso;t.value=iso;renderAnalyticsCharts();};grid.appendChild(btn);
+      }
+    }
+
+    function shiftAnalyticsCalendar(delta) {
+      const input=document.getElementById('analytics-calendar-month');if(!input)return;
+      const [y,m]=String(input.value||'').split('-').map(Number);const d=new Date(y||new Date().getFullYear(),(m||new Date().getMonth()+1)-1+delta,1);
+      input.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');renderAnalyticsCalendar();
+    }
+
+    function renderAnalyticsRoutes(filteredRows) {
+      const body=document.getElementById('analytics-route-summary');if(!body)return;
+      const map=new Map();
+      (filteredRows||getAnalyticsFilteredJourneys()).forEach(j=>{const route=getAnalyticsRouteLabel(j);const item=map.get(route)||{route,trips:0,km:0};item.trips++;item.km+=journeyDistanceKm(j);map.set(route,item);});
+      body.replaceChildren();
+      const rows=[...map.values()].sort((a,b)=>b.trips-a.trips||b.km-a.km).slice(0,12);
+      if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.className='py-4 text-center text-slate-500';td.textContent='NO ROUTE DATA';tr.appendChild(td);body.appendChild(tr);return;}
+      rows.forEach(item=>{const tr=document.createElement('tr');[item.route,String(item.trips),item.km.toFixed(2)+' KM',(item.km/item.trips).toFixed(2)+' KM'].forEach((value,i)=>{const td=document.createElement('td');td.className='py-2 px-2 '+(i?'text-right':'text-cyan-200 font-bold');td.textContent=value;tr.appendChild(td);});body.appendChild(tr);});
+    }
+
+    function escapeAnalyticsHtml(value) {
+      return String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+
+    function exportAnalyticsCsv() {
+      const rows=getAnalyticsFilteredJourneys();
+      const data=[['DATE','FLEET','TRIP NAME','FROM','VIA','TO','DISTANCE KM','TRIP TYPE','ROUND TRIP']];
+      rows.forEach(j=>data.push([getJourneyDateParts(j.date).iso,getCurrentFleetDisplayName(j.vehicle),j.tripName||'',j.startPlace||'',journeyStopsInSavedOrder(j).join(' | '),j.destination||'',journeyDistanceKm(j).toFixed(2),isLocalTripJourney(j)?getLocalDriveName(j):'OUTSTATION',isRoundTripJourney(j.roundTrip)?'YES':'NO']));
+      const csv='\uFEFF'+data.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+      const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+      const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='AKASH_DRIVELOG_ANALYTICS_'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+    }
+
+    function printAnalyticsReport() {
+      const rows=getAnalyticsFilteredJourneys(),total=rows.reduce((s,j)=>s+journeyDistanceKm(j),0);
+      const popup=window.open('','_blank');if(!popup){alertCustom('ALLOW POPUPS TO PRINT THE ANALYTICS REPORT');return;}
+      const body=rows.map(j=>'<tr><td>'+escapeAnalyticsHtml(formatJourneyDateDisplay(j.date))+'</td><td>'+escapeAnalyticsHtml(getCurrentFleetDisplayName(j.vehicle))+'</td><td>'+escapeAnalyticsHtml(j.tripName||'')+'</td><td>'+escapeAnalyticsHtml(getAnalyticsRouteLabel(j))+'</td><td>'+journeyDistanceKm(j).toFixed(2)+'</td><td>'+ (isRoundTripJourney(j.roundTrip)?'ROUND TRIP':'ONE WAY')+'</td></tr>').join('');
+      popup.document.write('<!doctype html><html><head><title>AKASH DRIVELOG ANALYTICS</title><style>body{font:12px Arial;padding:24px;color:#172033}h1{font-size:20px}p{color:#475569}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #cbd5e1;padding:7px;text-align:left}th{background:#e2e8f0}td:last-child{text-align:right}@media print{button{display:none}}</style></head><body><h1>AKASH DRIVELOG · ANALYTICS REPORT</h1><p>GENERATED '+new Date().toLocaleString()+' · '+rows.length+' TRIPS · '+total.toFixed(2)+' KM</p><button onclick="window.print()">PRINT / SAVE AS PDF</button><table><thead><tr><th>DATE</th><th>FLEET</th><th>TRIP NAME</th><th>ROUTE</th><th>KM</th><th>TRIP TYPE</th></tr></thead><tbody>'+body+'</tbody></table></body></html>');
+      popup.document.close();
     }
 
     function toggleRoutePlanner() {
