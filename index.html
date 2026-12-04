@@ -592,6 +592,7 @@
             <section class="sm:col-span-2 rounded-2xl border border-cyan-400/20 bg-gradient-to-br from-[#0b1d2b] via-[#081522] to-[#07101b] p-4 sm:p-5 space-y-3">
               <div class="flex items-center gap-3"><div class="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-300/25 bg-cyan-300/10 text-cyan-300"><i class="fa-solid fa-microphone text-lg"></i></div><div><div class="font-orbitron text-sm font-bold text-white">VOICE JOURNEY LOG</div><p class="text-[11px] text-slate-400">Start with vehicle, trip name and starting KM. Add route details whenever you know them, then dictate closing KM.</p></div></div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" id="voice-quick-log" onclick="startQuickLogByVoice()" class="sm:col-span-2 rounded-xl border border-emerald-300/50 bg-emerald-300/10 px-4 py-4 text-left text-emerald-200 hover:bg-emerald-300/20"><span class="block text-xs font-orbitron font-bold">QUICK LOG · ONE VOICE</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Vehicle → From → To → KM &nbsp;|&nbsp; Vehicle + KBT Hop / Loop / Drive</span></button>
                 <button type="button" id="voice-start-trip" onclick="startJourneyByVoice()" class="rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-4 text-left text-amber-200 hover:bg-amber-300/20"><span class="block text-xs font-orbitron font-bold">01 · START JOURNEY</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Vehicle → Trip name → Start KM</span></button>
                 <button type="button" id="voice-new-trip" onclick="startNewJourneyByVoice()" class="hidden rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-4 text-left text-amber-200 hover:bg-amber-300/20"><span class="block text-xs font-orbitron font-bold">NEW JOURNEY</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-plus mr-2"></i>Start another trip without closing the active one</span></button>
                 <button type="button" id="voice-update-route" onclick="updateActiveRouteByVoice()" class="hidden rounded-xl border border-violet-300/40 bg-violet-300/10 px-4 py-4 text-left text-violet-200 hover:bg-violet-300/20"><span class="block text-xs font-orbitron font-bold">02 · UPDATE ROUTE</span><span class="mt-1 block text-sm font-semibold"><i class="fa-solid fa-microphone mr-2"></i>Dictate From, To and Via anytime</span></button>
@@ -614,7 +615,7 @@
                 <div class="mb-1 text-[10px] font-bold uppercase tracking-widest text-cyan-300">Recognized speech — live transcript</div>
                 <div id="voice-live-transcript" aria-live="polite" class="min-h-6 whitespace-pre-wrap text-sm text-white">Your dictated words will appear here.</div>
               </div>
-              <p class="text-[11px] text-slate-500">Start example: “Activa.” Then “Chennai visit.” Then “99,980 kilometers.” Route example: “From KBT to Chennai via Kuthambakkam and Egattur.” Local drive example: “Activa quick hop,” “Car local loop,” or “Car KBT drive” (also “round trip hop / loop / drive”).</p>
+              <p class="text-[11px] text-slate-500">Quick log examples: “Car from KBT to Chennai 45 km”, “Car from KBT to Chennai via Avadi 45 km round trip”, “Activa KBT hop”, “Car KBT loop”, “Car KBT drive”. You will see a check screen before anything is saved. Start example: “Activa.” Then “Chennai visit.” Then “99,980 kilometers.” Route example: “From KBT to Chennai via Kuthambakkam and Egattur.” Local drive example: “Activa quick hop,” “Car local loop,” or “Car KBT drive” (also “round trip hop / loop / drive”).</p>
             </section>
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">Start Odometer (Optional)</label><input type="number" step="0.1" id="j-start-odo" placeholder="e.g. 12450" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" oninput="updateJourneyDistancePreview()" /></div>
             <div><label class="block text-xs font-rajdhani font-bold uppercase text-slate-400 mb-1">End Odometer (Optional)</label><input type="number" step="0.1" id="j-end-odo" placeholder="e.g. 12495.5" class="w-full bg-[#06101c] border border-[#132840] rounded-xl px-3.5 py-2.5 text-sm text-slate-100 focus:border-amber-500 outline-none" oninput="updateJourneyDistancePreview()" /></div>
@@ -2375,6 +2376,7 @@
     let journeySpeechInterimText = '';
     let journeySpeechTranscriptHistory = '';
     let journeySpeechError = '';
+    let journeySpeechSingleShot = false;
     function setJourneyListeningUI(isListening, message) {
       const status=document.getElementById('voice-journey-status');
       const indicator=document.getElementById('voice-listening-indicator');
@@ -2397,8 +2399,9 @@
     function stopJourneySpeech(){
       if(activeJourneyRecognition){try{activeJourneyRecognition.stop();}catch(e){}}
     }
-    function listenForJourneySpeech(onText){
+    function listenForJourneySpeech(onText,opts){
       pendingJourneySpeechCallback=onText;
+      journeySpeechSingleShot=!!(opts&&opts.singleShot);
       journeySpeechFinalText='';
       journeySpeechInterimText='';
       journeySpeechError='';
@@ -2421,7 +2424,7 @@
       rec.lang='en-IN';
       rec.interimResults=true;
       rec.maxAlternatives=1;
-      rec.continuous=true;
+      rec.continuous=!journeySpeechSingleShot;
       renderJourneyTranscript();
       setJourneyListeningUI(true,'🎙️ LISTENING NOW — dictate your information. Tap STOP MIC when you finish.');
       rec.onstart=()=>setJourneyListeningUI(true,'🎙️ LISTENING NOW — your words appear below. Tap STOP MIC to finish.');
@@ -2822,6 +2825,364 @@
       });
     }
 
+    // ================= QUICK LOG: ONE SPOKEN SENTENCE =================
+    // "Car from KBT to Chennai 45 km"            -> vehicle, from, to, km (no via needed)
+    // "Car from KBT to Chennai via Avadi 45 km"  -> same, with optional via stops
+    // "Activa KBT hop" / "Car KBT loop" / "Car KBT drive" -> fixed KBT local round trips
+    const QL_LOCAL = {
+      hop:   { value: 0.25, name: 'KBT QUICK HOP', radio: 'j-local-drive-quick-hop' },
+      loop:  { value: 0.5,  name: 'KBT LOCAL LOOP', radio: 'j-local-drive-half' },
+      drive: { value: 1,    name: 'KBT DRIVE',      radio: 'j-local-drive-one' }
+    };
+    const QL_NUM_WORDS = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90};
+
+    function qlIso(d) {
+      const p = n => String(n).padStart(2, '0');
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    }
+    function qlFmt(n) { return Number((Number(n) || 0).toFixed(2)).toString(); }
+
+    // "twelve point five" / "two and a half" / "one hundred and five" -> number
+    function qlSpokenNumber(tokens) {
+      let cur = 0, frac = '', inFrac = false, sawNum = false, half = false;
+      for (const w of tokens) {
+        if (inFrac) { if (Object.prototype.hasOwnProperty.call(QL_NUM_WORDS, w) && QL_NUM_WORDS[w] < 10) { frac += QL_NUM_WORDS[w]; sawNum = true; } continue; }
+        if (w === 'point') { inFrac = true; continue; }
+        if (w === 'half') { half = true; continue; }
+        if (w === 'hundred') { cur = (cur || 1) * 100; sawNum = true; continue; }
+        if (Object.prototype.hasOwnProperty.call(QL_NUM_WORDS, w)) { cur += QL_NUM_WORDS[w]; sawNum = true; }
+      }
+      if (!sawNum && !half) return 0;
+      return cur + (frac ? Number('0.' + frac) : 0) + (half ? 0.5 : 0);
+    }
+
+    // Pulls the distance out of the sentence. Returns {km, text} where text no longer has the distance.
+    function qlExtractKm(text) {
+      const unit = '(?:km|kms|kilomet(?:er|re)s?|kilo\\s*met(?:er|re)s?|k\\s*m)';
+      let m = text.match(new RegExp('(\\d+(?:\\.\\d+)?)\\s*' + unit + '\\b'));
+      if (m) return { km: Number(m[1]), text: text.replace(m[0], ' ') };
+      const um = text.match(new RegExp('\\b' + unit + '\\b'));
+      if (um) {
+        const before = text.slice(0, um.index).trim().split(/\s+/).filter(Boolean);
+        const numSet = new Set([...Object.keys(QL_NUM_WORDS), 'hundred', 'point', 'and', 'a', 'half']);
+        let j = before.length;
+        while (j > 0 && numSet.has(before[j - 1])) j--;
+        const run = before.slice(j);
+        while (run.length && (run[0] === 'and' || run[0] === 'a')) run.shift();
+        const n = qlSpokenNumber(run);
+        if (n > 0) return { km: n, text: before.slice(0, j).join(' ') + ' ' + text.slice(um.index + um[0].length) };
+      }
+      // No unit spoken: take the last plain number ("car kbt to chennai 45").
+      const all = [...text.matchAll(/\b\d+(?:\.\d+)?\b/g)];
+      if (all.length) {
+        const last = all[all.length - 1];
+        return { km: Number(last[0]), text: text.slice(0, last.index) + ' ' + text.slice(last.index + last[0].length) };
+      }
+      return { km: 0, text };
+    }
+
+    function qlExtractDate(text) {
+      let offset = null;
+      if (/\bday before yesterday\b/.test(text)) { offset = -2; text = text.replace(/\bday before yesterday\b/g, ' '); }
+      else if (/\byesterday\b/.test(text)) { offset = -1; text = text.replace(/\byesterday\b/g, ' '); }
+      else if (/\btoday\b/.test(text)) { offset = 0; text = text.replace(/\btoday\b/g, ' '); }
+      if (offset === null) return { iso: '', text };
+      const d = new Date(); d.setDate(d.getDate() + offset);
+      return { iso: qlIso(d), text };
+    }
+
+    function qlDetectVehicle(text) {
+      const list = Array.isArray(vehicles) ? vehicles : [];
+      const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const cands = [];
+      list.forEach(v => {
+        [v.name, ...(Array.isArray(v.aliases) ? v.aliases : [])].forEach(n => {
+          const key = String(n || '').trim().toLowerCase();
+          if (key) cands.push({ name: v.name, key });
+        });
+      });
+      cands.sort((a, b) => b.key.length - a.key.length);
+      for (const c of cands) {
+        const re = new RegExp('\\b' + esc(c.key) + '\\b');
+        if (re.test(text)) return { name: c.name, text: text.replace(re, ' ') };
+      }
+      for (const g of ['activa', 'scooty', 'scooter', 'motorcycle', 'bike', 'car']) {
+        const re = new RegExp('\\b' + g + '\\b');
+        if (re.test(text)) {
+          const v = list.find(x => String(x.name || '').toLowerCase().includes(g));
+          if (v) return { name: v.name, text: text.replace(re, ' ') };
+        }
+      }
+      return { name: '', text };
+    }
+
+    function qlDetectLocal(text) {
+      if (/\b(?:hop|hope|hap)\b/.test(text)) return 'hop';
+      if (/\b(?:loop|loops|lop|loup)\b/.test(text)) return 'loop';
+      if (/\bkbt\s+drive\b|\blocal\s+drive\b|\bround\s*trip\s+drive\b/.test(text)) return 'drive';
+      return '';
+    }
+
+    function qlPlace(s) {
+      s = String(s || '').replace(/,/g, ' ').replace(/\bkbt\b/g, 'kadambathur').replace(/\s+/g, ' ').trim();
+      let prev;
+      do {
+        prev = s;
+        s = s.replace(/^(?:the|at|and|then|from|to|via|in)\s+/, '').replace(/\s+(?:and|then|the|at|from|to|via)$/, '').trim();
+      } while (s !== prev);
+      return s.toLocaleUpperCase();
+    }
+
+    // FROM A TO B [VIA C AND D]   |   FROM A VIA C TO B   |   A TO B   |   TO B FROM A
+    function qlParseRoute(text) {
+      const s = ' ' + String(text || '').replace(/\s*,\s*(?=(?:via|through|passing)\b)/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+      let main = s, viaText = '';
+      const vm = s.match(/\s(?:via|through|passing through|passing)\s/);
+      if (vm) {
+        const vEnd = vm.index + vm[0].length;
+        const toAfter = s.slice(vEnd).search(/\sto\s/);
+        if (toAfter >= 0) {
+          viaText = s.slice(vEnd, vEnd + toAfter);
+          main = s.slice(0, vm.index) + ' to ' + s.slice(vEnd + toAfter + 4);
+        } else {
+          viaText = s.slice(vEnd);
+          main = s.slice(0, vm.index);
+        }
+      }
+      main = main.replace(/\s+/g, ' ').trim();
+      let from = '', to = '', m;
+      if ((m = main.match(/\bfrom\s+(.+)\s+to\s+(.+)$/))) { from = m[1]; to = m[2]; }
+      else if ((m = main.match(/^(.+)\s+to\s+(.+)$/))) { from = m[1]; to = m[2]; }
+      else if ((m = main.match(/\bto\s+(.+?)\s+from\s+(.+)$/))) { to = m[1]; from = m[2]; }
+      else if ((m = main.match(/\bfrom\s+(.+)$/))) { from = m[1]; }
+      else if ((m = main.match(/^to\s+(.+)$/))) { to = m[1]; }
+      const via = viaText ? viaText.split(/\s*,\s*|\s+(?:and|then|plus)\s+/).map(qlPlace).filter(Boolean) : [];
+      return { from: qlPlace(from), to: qlPlace(to), via };
+    }
+
+    function parseQuickLogSpeech(spoken) {
+      let t = String(spoken || '').toLowerCase();
+      t = t.replace(/(\d),(?=\d{3}\b)/g, '$1')
+        .replace(/(\d)\s*\.\s*(\d)/g, '$1<dot>$2')
+        .replace(/\bk\s*\.?\s*b\s*\.?\s*t\b\.?/g, ' kbt ')
+        .replace(/[.]/g, ' ').replace(/<dot>/g, '.')
+        .replace(/\b(?:active\s+a|aktiva)\b/g, 'activa')
+        .replace(/-/g, ' ')
+        .replace(/[^a-z0-9.,\s]/g, ' ').replace(/\s+/g, ' ').trim();
+
+      const roundRe = /\b(?:round\s*trip|return\s*trip|both\s*ways?|go\s+and\s+return|up\s+and\s+down|to\s+and\s+fro)\b/g;
+      const round = new RegExp(roundRe.source).test(t);
+      t = t.replace(roundRe, ' ');
+
+      const d = qlExtractDate(t);   t = d.text;
+      const v = qlDetectVehicle(t); t = v.text;
+      const k = qlExtractKm(t);     t = k.text;
+      t = t.replace(/\b(?:vehicle|trip|journey|travell?ed|travell?ing|distance|covered|total|drove|driven|went|log|please|new|entry|kilomet(?:er|re)s?|kms?)\b/g, ' ')
+        .replace(/\s+/g, ' ').trim();
+
+      let local = qlDetectLocal(t);
+      const route = qlParseRoute(t);
+      if (route.from && route.to) local = '';                       // a real from→to route wins
+      else if (!local && !route.from && !route.to && !k.km && /\bdrive\b/.test(t)) local = 'drive';
+      if (local) return { spoken, vehicle: v.name, local, from: '', to: '', via: [], km: 0, round: true, date: d.iso };
+      return { spoken, vehicle: v.name, local: '', from: route.from, to: route.to, via: route.via, km: k.km, round, date: d.iso };
+    }
+
+    // ---------- Quick log: microphone entry ----------
+    function startQuickLogByVoice() {
+      // Tapping again while listening finishes the recording.
+      if (activeJourneyRecognition) { stopJourneySpeech(); return; }
+      listenForJourneySpeech(spoken => qlHandleSpeech(spoken), { singleShot: true });
+      startJourneySpeechRecording();
+      if (activeJourneyRecognition) setJourneyListeningUI(true, '🎙️ SAY: VEHICLE · FROM · TO · KM  —  OR  —  VEHICLE + KBT HOP / LOOP / DRIVE. PAUSE WHEN DONE.');
+    }
+    function qlHandleSpeech(spoken) {
+      const p = parseQuickLogSpeech(spoken);
+      if (!p.vehicle && !p.local && !p.from && !p.to && !p.km) {
+        setJourneyListeningUI(false, 'Could not understand. Try: “Car from KBT to Chennai 45 km” or “Activa KBT hop”.');
+        alertCustom('Could not understand. Please try again.');
+        return;
+      }
+      qlOpen(p);
+    }
+
+    // ---------- Quick log: verification screen ----------
+    let qlOrig = null, qlMode = 'route';
+    const QL_BADGE = {
+      heard:   ['HEARD ✓', 'bg-emerald-400/15 text-emerald-300'],
+      edited:  ['EDITED', 'bg-cyan-400/15 text-cyan-300'],
+      missing: ['MISSING — FILL IN', 'bg-amber-400/20 text-amber-300'],
+      none:    ['NONE · OPTIONAL', 'bg-slate-500/20 text-slate-300'],
+      dflt:    ['DEFAULT', 'bg-slate-500/20 text-slate-300']
+    };
+    function qlEnsureModal() {
+      let modal = document.getElementById('quicklog-modal');
+      if (modal) return modal;
+      const inp = 'drivelog-uppercase w-full rounded-xl border border-[#24405d] bg-[#06101c] px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-emerald-400';
+      const row = (label, id, control) => '<div><div class="mb-1 flex items-center justify-between gap-2"><span class="text-[10px] font-orbitron text-slate-400">' + label + '</span><span id="ql-b-' + id + '" class="rounded-full px-2 py-0.5 text-[9px] font-bold"></span></div>' + control + '</div>';
+      modal = document.createElement('div');
+      modal.id = 'quicklog-modal';
+      modal.className = 'fixed inset-0 z-[125] hidden items-center justify-center bg-black/85 backdrop-blur-md p-3';
+      modal.innerHTML =
+        '<div class="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl border border-emerald-400/40 bg-[#091524] shadow-2xl">' +
+        '<div class="h-1.5 bg-gradient-to-r from-amber-400 via-cyan-400 to-emerald-400"></div><div class="space-y-3 p-4 sm:p-5">' +
+        '<div><p class="font-orbitron text-xs font-bold tracking-widest text-emerald-300">VOICE QUICK LOG · VERIFY</p><h3 class="mt-1 font-orbitron text-sm font-bold text-amber-300">CHECK WHERE EACH WORD WENT</h3></div>' +
+        '<div class="rounded-xl border border-cyan-300/20 bg-black/30 p-3"><div class="text-[10px] font-bold tracking-widest text-cyan-300">YOU SAID</div><div id="ql-heard" class="mt-1 break-words text-sm text-white"></div></div>' +
+        '<div id="ql-modes" class="grid grid-cols-2 gap-2 sm:grid-cols-4">' +
+          '<button type="button" data-mode="route" class="rounded-lg border px-2 py-2 text-[10px] font-orbitron font-bold">ROUTE TRIP</button>' +
+          '<button type="button" data-mode="hop" class="rounded-lg border px-2 py-2 text-[10px] font-orbitron font-bold">KBT HOP · 0.50</button>' +
+          '<button type="button" data-mode="loop" class="rounded-lg border px-2 py-2 text-[10px] font-orbitron font-bold">KBT LOOP · 1.00</button>' +
+          '<button type="button" data-mode="drive" class="rounded-lg border px-2 py-2 text-[10px] font-orbitron font-bold">KBT DRIVE · 2.00</button></div>' +
+        row('VEHICLE', 'vehicle', '<select id="ql-vehicle" class="' + inp + '"></select>') +
+        row('DATE', 'date', '<input id="ql-date" type="date" class="' + inp + '">') +
+        '<div id="ql-route-fields" class="space-y-3">' +
+          row('FROM', 'from', '<input id="ql-from" type="text" autocomplete="off" class="' + inp + '">') +
+          '<div><div class="mb-1 flex items-center justify-between gap-2"><span class="text-[10px] font-orbitron text-slate-400">VIA STOPS</span><span class="flex items-center gap-2"><span id="ql-b-via" class="rounded-full px-2 py-0.5 text-[9px] font-bold"></span><button type="button" id="ql-add-via" class="rounded-lg border border-cyan-400/40 bg-cyan-400/10 px-2 py-1 text-[9px] font-orbitron font-bold text-cyan-200">+ ADD</button></span></div><div id="ql-via" class="space-y-2"></div></div>' +
+          row('TO', 'to', '<input id="ql-to" type="text" autocomplete="off" class="' + inp + '">') +
+          row('DISTANCE (KM)', 'km', '<input id="ql-km" type="number" step="0.1" min="0" inputmode="decimal" class="' + inp + '">') +
+          row('TRIP TYPE', 'round', '<label class="flex cursor-pointer items-center gap-2 rounded-xl border border-[#24405d] bg-[#06101c] p-3 text-xs font-bold text-amber-300"><input id="ql-round" type="checkbox" class="h-4 w-4 accent-amber-500"><span>ROUND TRIP (DISTANCE × 2)</span></label>') +
+        '</div>' +
+        '<div id="ql-local-box" class="hidden rounded-xl border border-teal-300/30 bg-teal-300/10 p-3 text-xs font-bold text-teal-200"></div>' +
+        '<div id="ql-summary" class="rounded-xl border border-emerald-300/30 bg-emerald-300/10 p-3 text-xs font-bold leading-relaxed text-emerald-100"></div>' +
+        '<div id="ql-errors" class="text-xs font-bold text-amber-300"></div>' +
+        '<div class="grid grid-cols-3 gap-2 pt-1">' +
+          '<button type="button" id="ql-redo" class="rounded-xl border border-cyan-400/40 bg-cyan-400/10 px-2 py-3 text-[10px] font-orbitron font-bold text-cyan-200">🎙 RE-RECORD</button>' +
+          '<button type="button" id="ql-cancel" class="rounded-xl border border-slate-600 bg-slate-800 px-2 py-3 text-[10px] font-orbitron font-bold text-slate-200">CANCEL</button>' +
+          '<button type="button" id="ql-save" class="rounded-xl bg-emerald-400 px-2 py-3 text-[10px] font-orbitron font-bold text-slate-950 disabled:opacity-40">SAVE JOURNEY</button></div>' +
+        '</div></div>';
+      document.body.appendChild(modal);
+      const g = id => modal.querySelector('#' + id);
+      ['ql-from', 'ql-to'].forEach(id => g(id).addEventListener('input', e => { e.target.value = e.target.value.toLocaleUpperCase(); qlRefresh(); }));
+      ['ql-vehicle', 'ql-date', 'ql-km', 'ql-round'].forEach(id => { g(id).addEventListener('input', qlRefresh); g(id).addEventListener('change', qlRefresh); });
+      g('ql-add-via').addEventListener('click', () => { qlAddViaRow(''); const i = g('ql-via').querySelectorAll('input'); if (i.length) i[i.length - 1].focus(); qlRefresh(); });
+      modal.querySelectorAll('#ql-modes button').forEach(b => b.addEventListener('click', () => { qlMode = b.dataset.mode; qlRefresh(); }));
+      g('ql-cancel').addEventListener('click', qlClose);
+      g('ql-redo').addEventListener('click', () => { qlClose(); startQuickLogByVoice(); });
+      g('ql-save').addEventListener('click', qlSave);
+      return modal;
+    }
+    function qlClose() { const m = document.getElementById('quicklog-modal'); if (m) m.classList.add('hidden'); }
+    function qlAddViaRow(value) {
+      const box = document.getElementById('ql-via');
+      const rowEl = document.createElement('div'); rowEl.className = 'flex gap-2';
+      const input = document.createElement('input');
+      input.type = 'text'; input.autocomplete = 'off'; input.value = String(value || '').toLocaleUpperCase(); input.placeholder = 'VIA STOP';
+      input.className = 'drivelog-uppercase min-w-0 flex-1 rounded-xl border border-[#24405d] bg-[#06101c] px-3 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-400';
+      input.addEventListener('input', () => { input.value = input.value.toLocaleUpperCase(); qlRefresh(); });
+      const rm = document.createElement('button');
+      rm.type = 'button'; rm.textContent = 'REMOVE'; rm.className = 'rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 text-[9px] font-orbitron font-bold text-rose-300';
+      rm.addEventListener('click', () => { rowEl.remove(); qlRefresh(); });
+      rowEl.append(input, rm); box.appendChild(rowEl);
+    }
+    function qlOpen(p) {
+      const modal = qlEnsureModal();
+      const g = id => modal.querySelector('#' + id);
+      qlOrig = { ...p, date: p.date || '' };
+      qlMode = p.local || 'route';
+      g('ql-heard').textContent = '“' + String(p.spoken || '').toLocaleUpperCase() + '”';
+      const list = Array.isArray(vehicles) ? vehicles : [];
+      g('ql-vehicle').innerHTML = '<option value="">— SELECT VEHICLE —</option>' + list.map(v => '<option value="' + escapeAnalyticsHtml(v.name) + '">' + escapeAnalyticsHtml(String(v.name).toLocaleUpperCase()) + '</option>').join('');
+      g('ql-vehicle').value = p.vehicle || '';
+      g('ql-date').value = p.date || qlIso(new Date());
+      g('ql-date').dispatchEvent(new Event('change', { bubbles: true }));
+      g('ql-from').value = p.from || '';
+      g('ql-to').value = p.to || '';
+      g('ql-km').value = p.km ? String(p.km) : '';
+      g('ql-round').checked = !!p.round;
+      g('ql-via').innerHTML = '';
+      (p.via || []).forEach(qlAddViaRow);
+      modal.classList.remove('hidden');
+      qlRefresh();
+      setJourneyListeningUI(false, 'Check the details on screen, then tap SAVE JOURNEY.');
+    }
+    function qlRefresh() {
+      const modal = document.getElementById('quicklog-modal'); if (!modal || !qlOrig) return null;
+      const g = id => modal.querySelector('#' + id);
+      const local = qlMode !== 'route';
+      const cur = {
+        mode: qlMode, local,
+        vehicle: g('ql-vehicle').value,
+        date: g('ql-date').value,
+        from: g('ql-from').value.trim().toLocaleUpperCase(),
+        to: g('ql-to').value.trim().toLocaleUpperCase(),
+        via: [...g('ql-via').querySelectorAll('input')].map(x => x.value.trim().toLocaleUpperCase()).filter(Boolean),
+        km: Number(g('ql-km').value) || 0,
+        round: g('ql-round').checked
+      };
+      const badge = (id, kind, extra) => { const el = g('ql-b-' + id); const b = QL_BADGE[kind]; el.textContent = extra || b[0]; el.className = 'rounded-full px-2 py-0.5 text-[9px] font-bold ' + b[1]; };
+      const cmp = (id, now, orig) => badge(id, !now ? 'missing' : (String(now) === String(orig) ? 'heard' : 'edited'));
+      cmp('vehicle', cur.vehicle, qlOrig.vehicle);
+      if (!qlOrig.date && cur.date === qlIso(new Date())) badge('date', 'dflt', 'TODAY · DEFAULT'); else cmp('date', cur.date, qlOrig.date);
+      cmp('from', cur.from, qlOrig.from); cmp('to', cur.to, qlOrig.to);
+      cmp('km', cur.km || '', qlOrig.km || '');
+      if (!cur.via.length) badge('via', 'none'); else badge('via', cur.via.join('|') === (qlOrig.via || []).join('|') ? 'heard' : 'edited');
+      badge('round', 'dflt', cur.round ? (qlOrig.round ? 'HEARD ✓' : 'EDITED') : 'ONE WAY · DEFAULT');
+      if (!cur.round && qlOrig.round) badge('round', 'edited');
+      // mode chips + sections
+      modal.querySelectorAll('#ql-modes button').forEach(b => {
+        const on = b.dataset.mode === qlMode;
+        b.className = 'rounded-lg border px-2 py-2 text-[10px] font-orbitron font-bold ' + (on ? 'border-emerald-300 bg-emerald-300/20 text-emerald-100' : 'border-slate-600 bg-[#06101c] text-slate-300');
+      });
+      g('ql-route-fields').classList.toggle('hidden', local);
+      g('ql-local-box').classList.toggle('hidden', !local);
+      const veh = (cur.vehicle || '—').toLocaleUpperCase();
+      const errors = [];
+      if (!cur.vehicle) errors.push('SELECT THE VEHICLE');
+      if (!cur.date) errors.push('SET THE DATE');
+      let summary;
+      if (local) {
+        const L = QL_LOCAL[qlMode];
+        g('ql-local-box').textContent = 'FROM KADAMBATHUR · ' + L.name + ' · ' + qlFmt(L.value) + ' × 2 (ROUND TRIP) = ' + qlFmt(L.value * 2) + ' KM';
+        summary = veh + ' · ' + L.name + ' · ' + qlFmt(L.value * 2) + ' KM TOTAL · ' + (cur.date || '—');
+      } else {
+        if (!cur.from) errors.push('ENTER THE FROM PLACE');
+        if (!cur.to) errors.push('ENTER THE TO PLACE');
+        if (!(cur.km > 0)) errors.push('ENTER THE DISTANCE IN KM');
+        const total = cur.round ? cur.km * 2 : cur.km;
+        summary = veh + ' · ' + (cur.from || '?') + (cur.via.length ? ' → ' + cur.via.join(' → ') : '') + ' → ' + (cur.to || '?') + '\n' +
+          (cur.round ? qlFmt(cur.km) + ' KM × 2 ROUND TRIP = ' : '') + qlFmt(total) + ' KM TOTAL · ' + (cur.date || '—');
+      }
+      g('ql-summary').style.whiteSpace = 'pre-line';
+      g('ql-summary').textContent = 'WILL SAVE:  ' + summary;
+      g('ql-errors').textContent = errors.length ? '⚠ ' + errors.join(' · ') : '';
+      g('ql-save').disabled = errors.length > 0;
+      cur.valid = errors.length === 0;
+      return cur;
+    }
+    function qlSave() {
+      const v = qlRefresh();
+      if (!v || !v.valid) return;
+      const form = document.querySelector('form[onsubmit="handleJourneySubmit(event)"]');
+      const sel = document.getElementById('j-vehicle');
+      if (!form || !sel) return;
+      if (![...sel.options].some(o => o.value === v.vehicle)) { alertCustom('Vehicle not found in fleet.'); return; }
+      window.pendingVoiceStartDraft = null;       // never mix with an unsaved voice "start journey" draft
+      document.getElementById('j-date').value = v.date;
+      sel.value = v.vehicle;
+      if (v.local) {
+        const L = QL_LOCAL[v.mode];
+        document.getElementById(L.radio).checked = true;
+        toggleLocalDrive();                       // sets trip name, round trip, fixed distance
+        calcStops = []; renderStopInputs();
+      } else {
+        document.getElementById('j-local-drive-standard').checked = true;
+        toggleLocalDrive();                       // must run first: it resets round-trip / name / distance
+        document.getElementById('j-name').value = v.from + ' TO ' + v.to;
+        document.getElementById('j-start').value = v.from;
+        document.getElementById('j-dest').value = v.to;
+        calcStops = v.via.slice(); renderStopInputs();
+        document.getElementById('j-dist').value = String(v.km);
+        document.getElementById('j-start-odo').value = '';
+        document.getElementById('j-end-odo').value = '';
+        document.getElementById('j-round-trip').checked = v.round;
+        updateJourneyDistancePreview();
+      }
+      qlClose();
+      // Quick logs are stand-alone trips: they must not close an open (odometer) journey.
+      window.quickLogMode = true;
+      try { form.requestSubmit(); } finally { window.quickLogMode = false; }
+    }
+
     let journeySaveInProgress = false;
     async function handleJourneySubmit(e) {
       e.preventDefault();
@@ -2883,7 +3244,7 @@
       };
       journeys.unshift(newJ);
       localStorage.setItem('akash_journeys', JSON.stringify(journeys));
-      const activeDraft=cloudActiveJourney||(()=>{try{return JSON.parse(localStorage.getItem('akash_active_voice_journey')||'null')}catch(e){return null}})();
+      const activeDraft=window.quickLogMode?null:(cloudActiveJourney||(()=>{try{return JSON.parse(localStorage.getItem('akash_active_voice_journey')||'null')}catch(e){return null}})());
       if(activeDraft) {
         postAndConfirmJourneyCompletion({...newJ,activeJourneyId:activeDraft.id})
           .catch(err=>{console.error(err);alertCustom('Trip completion could not be verified in Google Sheets. Please sync before retrying.');});
@@ -2892,13 +3253,14 @@
         try { await syncToSheets('journey', newJ); }
         catch(syncErr) {
           console.error('Journey cloud save not confirmed:',syncErr);
-          e.target.reset(); calcStops=[]; initApp();
+          e.target.reset(); toggleLocalDrive(); calcStops=[]; initApp();
           alertCustom('Journey is saved on this device but NOT confirmed in Google Sheets. It is safely queued for retry. Keep this device data; do not enter it again.');
           flushPendingJourneySyncs();
           return;
         }
       }
       e.target.reset();
+      toggleLocalDrive();
       calcStops = [];
       initApp();
       if(!cloudActiveJourneys.length){
